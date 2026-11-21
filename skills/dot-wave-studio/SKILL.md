@@ -24,16 +24,17 @@ Use Studio 2 for the guided workflow, saved patch recipes and singing. Use Sound
 
 Read [legacy-files.md](references/legacy-files.md) for old saves, sound recovery, switchboards or moving work between editions. Preserve the full original before converting. New singing, recorded instruments and complete patch tones cannot be exported to Classic as editable projects; keep both editions' source files and use a suitable audio or note handoff.
 
-The included `scripts/studio.cjs` validates, inspects and renders saved projects with the real Studio engine. It uses Node.js 24+, no installed dependencies, and an existing source checkout:
+The included `scripts/studio.cjs` validates, inspects and renders saved projects with the real Studio engine. It can also export timed lyrics from a compatible checkout. It uses Node.js 24+, no installed dependencies, and an existing source checkout:
 
 ```text
 node <skill>/scripts/studio.cjs inspect <song.studio.json> --repo <checkout>
 node <skill>/scripts/studio.cjs validate <song.studio.json> --repo <checkout>
 node <skill>/scripts/studio.cjs render <song.studio.json> --repo <checkout> --out <song.wav>
 node <skill>/scripts/studio.cjs render <song.studio.json> --repo <checkout> --scope melody --out <phrase.wav>
+node <skill>/scripts/studio.cjs lyrics <song.studio.json> --repo <2.10.1-checkout> --out <captions.srt>
 ```
 
-The helper also discovers a checkout in the current directory, its `work/github-dot-wave-studio` child, or `DOT_WAVE_STUDIO_REPO`. It refuses to overwrite an existing output.
+The helper also discovers a checkout in the current directory, its `work/github-dot-wave-studio` child, or `DOT_WAVE_STUDIO_REPO`. It refuses to overwrite an existing output. For songs with more than one singing track, find the track ID with `inspect` and give it to `lyrics --track <ID>`.
 
 `scripts/classic.cjs` adds useful bridges from the first Studio. It uses the same checkout discovery and writes only an explicitly named, new output:
 

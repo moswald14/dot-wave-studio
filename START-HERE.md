@@ -13,7 +13,7 @@ WOOFpad remains beside Patch tones: wander, catch, play, keep the full two-voice
 
 **Export → Share a creation** makes a short listening preview and can include an editable copy. In the [Dot Studio Gallery](https://dot-studio-gallery.hatchable.site/), choose the share file, review it and publish. Anyone can listen, and people can sign in to post or vote. Top 10 ranks creations by likes.
 
-**Open `Dot-Wave-Studio-2.10.0.html` in your browser.** No installation or account is needed. Keep the files together after extracting the ZIP.
+**Open `Dot-Wave-Studio-2.10.1.html` in your browser.** No installation or account is needed. Keep the files together after extracting the ZIP.
 
 The new studio follows **Sound → Beat → Melody → Arrange → Export**. All five steps share your project, tempo, playback controls, Undo, and Redo. Switching steps keeps sequenced playback going. Start silently, then press Play when you want to hear it.
 
@@ -57,7 +57,9 @@ Classic `.studio.json` projects open in the new studio. The export page also off
 
 Room ambience, recorded instruments and the new voice bank need the new Studio project format. Classic export refuses these projects instead of silently dropping their recordings or changing their instruments. Use a new Studio project for editing, or WAV for an audio handoff.
 
-Microphone recording depends on browser support and permission. Use the local preview or HTTPS if your browser blocks recording from a file. Imported and recorded audio can total one minute; individual recordings stop after 30 seconds. Songs can render up to five minutes at a time. MIDI preserves notes and timing; custom sound and effect settings travel in the project, not MIDI.
+For a lyric video, choose **Export → Timed lyrics** and download the SRT for your singing track.
+
+Microphone recording depends on browser support and permission. Use the local preview or HTTPS if your browser blocks recording from a file. Imported and recorded audio can total two minutes across up to eight clips. Each imported clip can be up to 60 seconds, and microphone recording stops after 30 seconds. Songs can render up to five minutes at a time. MIDI preserves notes and timing; custom sound and effect settings travel in the project, not MIDI.
 
 This download runs locally. You can also open the [online Studio](https://moswald14.github.io/dot-wave-studio/).
 

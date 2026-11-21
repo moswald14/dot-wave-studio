@@ -13,7 +13,7 @@
   let waveNudgeKey=null,woof=null,vocals=null,capture=null;
   const ui = {step:'sound', part:'melody', sound:'stock-sine', drum:0, beatBar:0, grid:.25, length:.5, velocity:.65,
     noteMode:'draw', selected:[], cursor:0, zoom:1, songZoom:1, songFit:true,follow:true,showMixer:false,solo:[],section:null,clip:null, editTarget:null, pattern:null,
-    noteBase:48, recover:null, recovered:false, busy:false, exportScope:'song', exportRate:44100, noteCursor:0,
+    noteBase:48, recover:null, recovered:false, busy:false, exportScope:'song', exportRate:44100, lyricTrack:null, noteCursor:0,
     soundName:'Little green wave', patternNames:{}, backing:false,soundMode:'wave',phone:'AA',voicePending:{},voiceProcessing:false,voiceNotice:'',phrase:'HH EH L OW',
     shaper:{side:'a',tool:'grab',reach:0,strength:1,snap:0,fine:.01,zoom:1,panel:'point',overlay:false,character:false,shelf:false,selection:{a:[8],b:[8]},cursor:{a:8,b:8},markers:true}};
   const audio = new DotAudio(error => { if (error) notify(error.message, true); renderTransport(); renderMiniPlayers(); woof?.update(); });
@@ -295,7 +295,9 @@
   function exportView() {
     const count=p.song.tracks.reduce((sum,t)=>sum+t.notes.length+(t.phrases||[]).reduce((n,c)=>n+c.notes.length*c.repeats,0),0), seconds=p.song.bars*C.Song.beatsPerBar(p.song.meter)*60/p.song.bpm;
     const options=[['wav','WAV','Hear it anywhere.','Stereo audio with your sounds and effects. 16-bit PCM, ready to share.'],['midi','MIDI','Make it a starting point.','Editable notes and drums for another music app. Sounds stay in the project.'],['project','PROJECT','Keep making it yours.','Every sound, pattern, recording, and editable clip in one studio file.'],['pack','HANDOFF ZIP','Take the whole little world.','Your WAV, MIDI, editable project, and a short guide in one download.'],['stems','STEMS ZIP','Mix it your way.','Individual song tracks, drums, and recordings. All start at the same time.'],['classic','CLASSIC PROJECT','Keep the connection.','Open your work in the original studio and use the specialized tools.']];
-    const cards=options.map(([type,format,title,description])=>`<article class="export-card ${type==='pack'?'featured':''}"><span class="format">${format}</span><h3>${title}</h3><p>${description}</p><button ${ui.busy?'disabled':''} data-action="export" data-format="${type}">${ui.busy?'Preparing…':'Download '+(type==='project'?'project':type==='classic'?'classic file':format)}</button></article>`).join('');
+    const lyrics=C.lyricTracks(p,ui.exportScope);
+    const lyricCard=lyrics.length?`<article class="export-card"><span class="format">SRT</span><h3>Timed lyrics</h3><p>Captions from your sung notes for a lyric video or subtitle track.</p>${lyrics.length>1?`<label class="field">Lyric track<select data-change="lyric-track">${selectOptions(lyrics.map(({id,name})=>[id,name]),lyrics.some(track=>track.id===ui.lyricTrack)?ui.lyricTrack:lyrics[0].id)}</select></label>`:''}<button ${ui.busy?'disabled':''} data-action="export" data-format="srt">Download SRT</button></article>`:'';
+    const cards=options.map(([type,format,title,description])=>`<article class="export-card ${type==='pack'?'featured':''}"><span class="format">${format}</span><h3>${title}</h3><p>${description}</p><button ${ui.busy?'disabled':''} data-action="export" data-format="${type}">${ui.busy?'Preparing…':'Download '+(type==='project'?'project':type==='classic'?'classic file':format)}</button></article>`).join('')+lyricCard;
     return heading(5,'You made a thing. Keep it.','Save the idea. Share the sound. Come back and make something else tomorrow.')+`<div class="stage-content"><div><div class="panel panel-body"><div class="control-row" style="justify-content:space-between"><h2>${esc(p.song.name)}</h2><span class="chip">${ui.exportScope.toUpperCase()}</span></div><div class="stats-row"><div class="stat"><strong>${p.song.bars}</strong><small>MEASURES</small></div><div class="stat"><strong>${p.song.bpm}</strong><small>BPM</small></div><div class="stat"><strong>${Math.floor(seconds/60)}:${String(Math.round(seconds%60)).padStart(2,'0')}</strong><small>SONG LENGTH</small></div><div class="stat"><strong>${count}</strong><small>NOTES</small></div></div><div class="review-wave"><canvas id="export-wave" aria-label="Audio export waveform"></canvas><span id="render-label">A SOUND YOU CAN TAKE WITH YOU</span></div><button data-action="review-export" class="quiet">↻ Preview export waveform</button></div><div class="export-options" style="margin-top:16px">${share.card()}${cards}</div></div>${panel('The finishing touches',`<div class="panel-body"><div class="caption">EXPORT WHAT YOU NEED</div><label class="field">From<select data-change="export-scope">${selectOptions([['song','The whole song'],['melody','Melody draft'],['beat','Beat draft'],['sound','Current sound']],ui.exportScope)}</select></label><label class="field">Sample rate<select data-change="export-rate">${selectOptions([[44100,'44.1 kHz'],[48000,'48 kHz']],ui.exportRate)}</select></label><hr><div class="caption">WHAT GOES WITH IT</div><p class="subtle">WAV keeps the actual sounds, effects, clip levels, and stereo balance.</p><p class="subtle" style="margin-top:12px">Master volume and listening EQ belong to your speakers. They don’t change your exported music.</p><p class="subtle" style="margin-top:12px">Peaks are reduced only when needed to fit the file. Quiet music stays quiet.</p><hr><button class="secondary button-full" data-action="save">Save project first</button></div>`,'','inspector')}</div>`+next('sound','Back to making','<b>The studio is always here.</b> Keep a file so the idea is, too.');
   }
   const scrollMemory = new Map(); let renderedStep = 'sound';
@@ -555,7 +557,7 @@
       C.assert(type!=='notes','Use Edit notes to make an independent pattern first.');const next=structuredClone(c);next.id=C.id('clip');next.start+=C.clipLength(p,ui.clip);C.extend(p,next.start+C.clipLength(p,ui.clip));
       if(type==='phrase'){C.assert(p.song.tracks.reduce((n,t)=>n+(t.phrases?.length||0),0)<128,'Keep up to 128 melody clips.');p.song.tracks.find(t=>t.id===ui.clip.trackId).phrases.push(next);}
       else if(type==='beat'){C.assert(p.song.clips.length<128,'Keep up to 128 beat placements.');p.song.clips.push(next);}
-      else if(type==='audio'){C.assert(p.song.audio.reduce((s,a)=>s+a.samples.length/a.rate,0)+c.samples.length/c.rate<=60,'Keep imported audio under one minute in total.');p.song.audio.push(next);}
+      else if(type==='audio'){checkAudioRoom(c.samples.length/c.rate);p.song.audio.push(next);}
       else p.song.waves.push(next);ui.clip={...ui.clip,id:next.id};
     },'Independent copy placed after this clip.');
   }
@@ -626,8 +628,12 @@
       C.assert(p.patterns.length<32,'The pattern box holds 32 melodies.');const incoming=C.W.validateBundle({kind:'dot-wave-library',version:1,waves:data.waves||[]});const merge=C.W.prepareImport(p.library,incoming,()=>C.id('sound'));p.library=merge.waves;const pattern=C.checkedPattern({...data,id:C.id('pattern'),instrument:merge.remap.get(data.instrument)||data.instrument},C.signals(p.library,p.voiceBank));p.patterns.push(pattern);ui.pattern=pattern.id;
     },'Editable pattern added to your box.');}
   }
+  function checkAudioRoom(duration) {
+    C.assert(p.song.audio.length<8,'Keep up to eight recordings.');
+    C.assert(p.song.audio.reduce((seconds,clip)=>seconds+clip.samples.length/clip.rate,0)+duration<=C.Song.MAX_AUDIO_SECONDS+0.00001,`Imported audio can total at most ${C.Song.MAX_AUDIO_SECONDS} seconds.`);
+  }
   function addAudio(decoded,title) {
-    const kept=commit(()=>{C.assert(p.song.audio.length<8,'Keep up to eight recordings.');C.assert(decoded.duration+p.song.audio.reduce((s,c)=>s+c.samples.length/c.rate,0)<=60.0001,'Keep imported recordings under one minute in total.');
+    const kept=commit(()=>{checkAudioRoom(decoded.duration);
       const clip={id:C.id('audio'),name:title.slice(0,64),start:ui.cursor,volume:.7,pan:0,pitch:0,mute:false,rate:decoded.rate,samples:decoded.samples};p.song.audio.push(clip);C.extend(p,ui.cursor+decoded.duration*p.song.bpm/60);ui.clip={type:'audio',id:clip.id};
     },'Recording added to your song. Stereo files are mixed to mono; their original speed is kept.');if(kept)setStep('arrange');return kept;
   }
@@ -640,6 +646,12 @@
     if(ui.busy)return;
     if(type==='project'){saveProject();return;}
     if(type==='classic'){download(JSON.stringify(C.legacy(p),null,2),'application/json','classic.studio.json');notify('Classic-compatible project downloaded.');return;}
+    if(type==='srt'){
+      const tracks=C.lyricTracks(p,ui.exportScope),track=tracks.find(item=>item.id===ui.lyricTrack)||tracks[0];
+      C.assert(track,'Add lyrics to an audible singing part first.');
+      download(C.Song.formatLyricsSrt(track.cues),'application/x-subrip','lyrics.srt');
+      notify('Timed lyrics sent to Downloads.');return;
+    }
     ui.busy=true;render();announce('Preparing '+type.toUpperCase()+'… your music can keep playing.');
     const snapshot=structuredClone(p),scope=ui.exportScope,rate=ui.exportRate;
     try{
@@ -728,7 +740,7 @@
     'clip-start':e=>commit(()=>setClipStart(num(e.value,0,316)),'Placement moved.'),
     'clip-repeats':e=>commit(()=>{const c=C.findClip(p,ui.clip);c.repeats=Math.round(num(e.value,1,64,1));C.extend(p,c.start+c.duration*c.repeats);},'Clip repeats updated.'),
     'clip-mute':e=>commit(()=>C.findClip(p,ui.clip).mute=e.checked,'Clip mute updated.'),
-    'export-scope':e=>{ui.exportScope=e.value;lastExportAudio=null;render();},'export-rate':e=>{ui.exportRate=+e.value;lastExportAudio=null;}
+    'export-scope':e=>{ui.exportScope=e.value;ui.lyricTrack=null;lastExportAudio=null;render();},'export-rate':e=>{ui.exportRate=+e.value;lastExportAudio=null;},'lyric-track':e=>{ui.lyricTrack=e.value;}
   };
   document.addEventListener('change',event=>{const el=event.target;if(!el.dataset.change)return;try{changes[el.dataset.change]?.(el);}catch(error){notify(error.message,true);}});
   function setClipStart(start){const c=C.findClip(p,ui.clip);C.assert(c,'Choose a clip first.');if(ui.clip.type==='notes'){const min=Math.min(...c.notes.map(n=>n.start)),delta=start-min;C.extend(p,Math.max(...c.notes.map(n=>n.start+n.duration))+delta);c.notes.forEach(n=>n.start+=delta);}else{C.extend(p,start+C.clipLength(p,ui.clip));c.start=start;}}
@@ -876,5 +888,5 @@
   Promise.all([StudioStore.get('draft'),StudioStore.get('voiceBank')]).then(([draft,bank])=>{if(revision!==initialRevision||ui.recovered)return;if(draft)ui.recover=draft;if(bank)p.voiceBank=C.Voice.validate(bank);render();}).catch(()=>{});
   window.addEventListener('pagehide',()=>{cancelVoiceCapture();cancelRecording();});
   // Read-only snapshot helpers for a review or a future studio integration.
-  window.DotWaveStudio=Object.freeze({version:'2.10.0',snapshot:()=>C.serialize(p),get state(){return {step:ui.step,playing:audio.playing,pending:audio.pending,scope:audio.scope,revision,selected:[...ui.selected]};}});
+  window.DotWaveStudio=Object.freeze({version:'2.10.1',snapshot:()=>C.serialize(p),get state(){return {step:ui.step,playing:audio.playing,pending:audio.pending,scope:audio.scope,revision,selected:[...ui.selected]};}});
 })();

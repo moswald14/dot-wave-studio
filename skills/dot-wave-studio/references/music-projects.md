@@ -59,6 +59,10 @@ Keep full patch recipes and vocal metadata. Classic exports explicitly reject un
 
 Ordinary song tracks have `id`, `name`, `instrument`, `volume`, `pan`, `pitch`, `mute`, `notes` and optional `phrases`. Clip controls include fades, balance, level and pitch. Room ambience is 0–0.6. `p.sections` holds non-overlapping named ranges in measures. Listening solo and the master listening volume are not part of the rendered saved mix.
 
+## Timed lyrics
+
+Use **Export → Timed lyrics** or `studio.cjs lyrics` with a Studio 2.10.1 checkout. Select song or Melody scope and choose the vocal track when several are available. `C.lyricTracks(p, 'song')` returns track IDs, names and timed cues. Pass the chosen track's `cues` to `C.Song.formatLyricsSrt` for a subtitle file.
+
 ## Rendering and round trips
 
 ```js

@@ -1,6 +1,6 @@
 {
   "name": "dot-wave-studio",
-  "version": "2.10.0",
+  "version": "2.10.1",
   "private": true,
   "description": "Offline guided music studio with waveform sculpting, sampled instruments and editable arrangements.",
   "scripts": {

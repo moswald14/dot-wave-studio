@@ -67,9 +67,9 @@
     assert(song && Array.isArray(song.audio) && song.audio.length <= 8, 'The song audio list is invalid.');
     let duration = 0;
     return {...song, audio: song.audio.map(c => {
-      if (!c.wav) { duration += c.samples?.length / c.rate; assert(duration <= 60.0001, 'Keep imported audio under one minute in total.'); return c; }
+      if (!c.wav) { duration += c.samples?.length / c.rate; assert(duration <= Song.MAX_AUDIO_SECONDS + 0.00001, `Imported audio can total at most ${Song.MAX_AUDIO_SECONDS} seconds.`); return c; }
       const decoded = IO.decodeWav(fromBase64(c.wav)); duration += decoded.duration;
-      assert(duration <= 60.0001, 'Keep imported audio under one minute in total.');
+      assert(duration <= Song.MAX_AUDIO_SECONDS + 0.00001, `Imported audio can total at most ${Song.MAX_AUDIO_SECONDS} seconds.`);
       const {wav, ...rest} = c; return {...rest, rate: decoded.rate, samples: decoded.samples};
     })};
   }
@@ -209,6 +209,9 @@
     }
     return s;
   }
+  function lyricTracks(p, scope = 'song') {
+    return scope === 'song' || scope === 'melody' ? Song.lyricTracks(scopeSong(p, scope)) : [];
+  }
   function render(p, scope, rate = 44100, options = {}) {
     if(scope==='capture-preview')return Capture.preview(p.samples,p.rate,rate);
     if (scope === 'preview') return renderSoundPreview(p.wave,{rate});
@@ -286,6 +289,6 @@
   }
   const api = {S, D, Song, M, W, IO, FX, Collision, Patch,savePatchTone,loadPatchTone,Shape,Sample,Voice,Vocal,Capture,Arrangement,renderSoundPreview, renderPatchPreview, clone, clamp, id, assert, blank, starter, validate, open, serialize, legacy,
     signals, syncTempo, saveSound, setSoundFromWave, patternFromPart, checkedPattern, extend, addPattern, addBeat,
-    findClip, clipLength, noteKey, transformNotes, scopeSong, render, encodeStereo, encodeSong};
+    findClip, clipLength, noteKey, transformNotes, scopeSong, lyricTracks, render, encodeStereo, encodeSong};
   if (node) module.exports = api; else root.DotWave = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

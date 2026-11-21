@@ -194,6 +194,45 @@ require('./arrangement-verify.cjs')(C,test);
 require('./shaper-verify.cjs')(C,test);
 require('./woof-verify.cjs')(C,test);
 require('./vocal-verify.cjs')(C,test);
+
+test('Embedded vocals reopen up to 120 seconds with the existing per-clip and count limits',()=>{
+  const rate=8000;
+  const clip=(id,seconds,start)=>({id,name:id,start,rate,
+    samples:new Float32Array(rate*seconds).fill(.25)});
+  const p=C.blank();
+  p.song.audio=[clip('main-take',60,0),clip('second-take',60,12)];
+  const reopened=C.open(JSON.parse(C.serialize(p)));
+  assert.deepEqual(reopened.song.audio.map(({start,samples})=>[start,samples.length,samples[0]]),
+    [[0,rate*60,.25],[12,rate*60,.25]]);
+  const tooLong={...reopened.song,audio:[...reopened.song.audio,clip('extra-take',1,20)]};
+  assert.throws(()=>C.Song.validateSong(tooLong),/total.*120 seconds/);
+  assert.throws(()=>C.Song.validateSong({...p.song,audio:[clip('long-take',61,0)]}),/each.*60 seconds/i);
+  assert.throws(()=>C.Song.validateSong({...p.song,audio:Array.from({length:9},(_,i)=>clip('clip-'+i,1,0))}),/audio clips/);
+});
+
+test('Timed lyrics follow sung placements and repeats and exclude muted and zero-level parts',()=>{
+  const p=C.blank();
+  C.syncTempo(p,120);
+  const notes=C.Vocal.assign([
+    {start:0,duration:.5,midi:60,velocity:.8},
+    {start:.5,duration:.5,midi:62,velocity:.8},
+    {start:1,duration:.5,midi:64,velocity:.8}
+  ],null,'moon _ light');
+  const lead={id:'sung-lead',name:'Sung lead',instrument:'vocal-clear',volume:.8,notes:[],phrases:[
+    {id:'first',name:'First',start:4,duration:4,repeats:2,notes},
+    {id:'muted',name:'Muted',start:16,duration:4,repeats:1,mute:true,notes},
+    {id:'silent',name:'Silent',start:20,duration:4,repeats:1,volume:0,notes}
+  ]};
+  p.song.tracks=[lead,{id:'guide',name:'Guide',instrument:'vocal-soft',volume:.8,mute:true,notes},
+    {id:'harmony',name:'Harmony',instrument:'vocal-soft',volume:.6,notes}];
+  const reopened=C.open(JSON.parse(C.serialize(p)));
+  const tracks=C.lyricTracks(reopened);
+  assert.deepEqual(tracks.map(track=>track.id),['sung-lead','harmony']);
+  assert.deepEqual(tracks[0].cues.map(({text,start,end})=>[text,start,end]),
+    [['moon light',2000,2750],['moon light',4000,4750]]);
+  assert.match(C.Song.formatLyricsSrt(tracks[0].cues),/00:00:02,000 --> 00:00:02,750\r\nmoon light/);
+  assert.deepEqual(C.lyricTracks(reopened,'beat'),[]);
+});
 async function transportTests(){
   passed.push(...await require('./woof-verify.cjs').asyncChecks(C));
   passed.push(...await require('./recorder-harness.cjs')());
