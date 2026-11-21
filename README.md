@@ -6,7 +6,7 @@ A small, playful music studio: **Capture → Patch → Beat → Melody / Vocals 
 
 **[Open Dot Wave Studio 2 online](https://moswald14.github.io/dot-wave-studio/)** — the complete studio on GitHub Pages. Projects and voice takes stay in your browser or downloaded project files. Use **Open** to bring a saved project from the local edition; browser drafts are separate for each website.
 
-Download [Dot Wave Studio 2.9.0](releases/Dot-Wave-Studio-2.9.0.html), then open that HTML file in a browser. The guided studio, recorded instrument bank and built-in singing voices work offline.
+Download [Dot Wave Studio 2.10.0](releases/Dot-Wave-Studio-2.10.0.html), then open that HTML file in a browser. The guided studio, recorded instrument bank and built-in singing voices work offline.
 
 For development, install Node.js 24 or newer. No dependency installation is needed:
 
@@ -17,6 +17,12 @@ node serve.cjs
 ```
 
 Open the local URL printed by the server. The build writes self-contained HTML files to `dist/`. `npm test`, `npm run build` and `npm start` are equivalent shortcuts.
+
+## Share creations
+
+In **Export → Share a creation**, choose a song, melody, beat, or patch tone and make a share file. The file includes a playable preview of up to 12 seconds, with an editable copy if you select it. Studio includes only the chosen music and its sounds in the editable copy. For a song that uses personal recordings, the rendered preview is available for sharing.
+
+Choose the file in the [Dot Studio Gallery](https://dot-studio-gallery.hatchable.site/) to review it before publishing. Anyone can listen once it’s public. Sign in with an email code to post or give a creation one like. The ten most-liked posts lead the board, and Latest shows the most recent creations. Copy any post’s link or download its editable project when offered. You can unpublish your own posts from the gallery.
 
 ## Capture and hum
 

@@ -1,0 +1,24 @@
+.share-gallery-link {
+  display: inline-flex;
+  align-items: center;
+  color: var(--green);
+  font-size: 12px;
+  line-height: 1.5;
+  text-underline-offset: 3px;
+}
+.share-gallery-link:hover {
+  color: #e0ffcb;
+}
+.share-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 4px;
+}
+.share-nav span {
+  color: var(--muted);
+  font: 10px Consolas, monospace;
+}
+.modal-actions .share-gallery-link {
+  margin-right: auto;
+}
