@@ -1,0 +1,99 @@
+{
+  "version": "2.11.0",
+  "workerRequests": [
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "capture",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "speech"
+  ],
+  "canvasStrokes": 1226,
+  "checks": [
+    "Complete built HTML starts the actual Studio 2.11.0 app without a script error",
+    "Voice Lab builds text and returns PCM through the shipped audio-worker code",
+    "Actual DOM sound controls preserve length/pitch edits and refresh the worker waveform",
+    "Studio Undo and Redo restore speech sound edits",
+    "Hear and Stop use the main speech transport and restart the cancelled waveform renderer",
+    "Speech WAV download contains the actual 44.1kHz PCM render",
+    "Wave DNA download preserves the current complete editable recipe",
+    "Add to song places speech PCM and its editable Wave DNA in Arrange",
+    "Duplicate after makes a separate speech placement with its own retained recipe",
+    "Edit in Voice Lab and Update clip change only the selected duplicate",
+    "Save project downloads both independent speech recipes and their audio",
+    "Undo of opening another speech clip restores the correct Update clip target",
+    "Open Wave DNA loads a free recipe without replacing the existing song clips",
+    "Invalid imported Wave DNA is rejected with the entire project intact",
+    "Vowel-to-wave A uses real worker analysis and opens the existing 32-dot Wave Shaper",
+    "Undo restores the patch after the vowel-to-wave handoff",
+    "Focused text input persists immediately and Ctrl+S saves the unblurred latest words",
+    "A phrase typing group is one Undo and Redo edit",
+    "Rebuilding the changed text replaces only the current speech sequence",
+    "A delayed Wave DNA file read cannot replace the project after Stop",
+    "Open project restores both saved speech placements and the active voice draft",
+    "New session then Undo restores the speech Update clip target and only regenerates the original placement",
+    "Open another project then Undo restores the speech Update clip target and only regenerates the original placement",
+    "Try a starter then Undo restores the speech Update clip target and only regenerates the original placement",
+    "All checked workflows complete without uncaught app or audio-worker errors"
+  ],
+  "downloads": [
+    "Untitled-session-20261210001330401-Little-spoken-idea.wav",
+    "Untitled-session-20261210001330410-Little-spoken-idea.wave-dna.json",
+    "Untitled-session-20261210001331381-studio.json",
+    "Untitled-session-20261210001334290-studio.json"
+  ],
+  "speechPlacements": [
+    {
+      "id": "speech-mxgt0c7r-1",
+      "start": 0,
+      "speed": 1
+    },
+    {
+      "id": "clip-mxgt0c8s-2",
+      "start": 3.1679999999999997,
+      "speed": 1.25
+    }
+  ],
+  "verifiedBuild": {
+    "artifact": "releases/Dot-Wave-Studio-2.11.0.html",
+    "bytes": 12356521,
+    "sha256": "9d7578680b208f8b1bc88da9e750bb3c3cedfa5107f35f45a8fc7309eea04907",
+    "bundling": "Shared DSP/instrument bank embedded once in studio-shared-dsp; main and worker read the same shipped source."
+  },
+  "passed": 25,
+  "environment": "JSDOM executing complete built HTML; shipped worker source executed in a Node worker bridge",
+  "simulated_boundaries": [
+    "Canvas drawing calls",
+    "Audio-device nodes",
+    "Layout measurements"
+  ],
+  "not_verified": [
+    "Real browser visual layout",
+    "Physical speaker quality",
+    "Microphone quality",
+    "Touch hardware"
+  ],
+  "build_sha256": "9d7578680b208f8b1bc88da9e750bb3c3cedfa5107f35f45a8fc7309eea04907",
+  "regression": "The pre-fix release failed the New-session Undo test; the fixed build passed New, Open and Starter Undo while retaining independent placement audio."
+}

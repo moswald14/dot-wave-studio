@@ -19,7 +19,7 @@ def add(name, source):
         raise ValueError(f'Duplicate archive entry: {name}')
     files[name] = source.read_bytes()
 
-for name in [f'Dot-Wave-Studio-{version}.html', 'Dot-Wave-Classic.html', 'Third-party-notices.txt', 'START-HERE.md', 'Capture-guide.md', 'Vocals-guide.md', 'WOOFpad-guide.md', 'Wave-Shaper-guide.md']:
+for name in [f'Dot-Wave-Studio-{version}.html', 'Dot-Wave-Classic.html', 'Third-party-notices.txt', 'START-HERE.md', 'Capture-guide.md', 'Voice-Lab-guide.md', 'Vocals-guide.md', 'WOOFpad-guide.md', 'Wave-Shaper-guide.md']:
     add(name, ROOT / 'releases' / name if name.startswith('Dot-Wave-Studio-') else ROOT / name)
 for folder, destination in [('sample-credits', 'Sample-credits'), ('skills/dot-wave-studio', 'Codex-skill/dot-wave-studio'), ('examples', 'Examples')]:
     for file in sorted((ROOT / folder).rglob('*')):

@@ -103,6 +103,7 @@ class DotAudio {
   }
   refresh(project) {
     if(this.scope==='voice-phrase')return;
+    if(this.scope==='speech'&&!project.voiceLab?.segments.length){this.stop();return;}
     clearTimeout(this.refreshTimer); const revision = ++this.refreshRevision;
     if (!this.playing && !this.pending) return;
     const snapshot = structuredClone(project), ticket = this.intent, scope = this.scope;
@@ -110,7 +111,7 @@ class DotAudio {
       try {
         const audio = await this.render(snapshot, scope,{audition:this.audition});
         if (ticket !== this.intent || revision !== this.refreshRevision || (!this.playing && !this.pending)) return;
-        const seconds = this.position() * this.bpm / snapshot.song.bpm; await this.init(); if (ticket !== this.intent) return;
+        const seconds = this.position() * (scope==='speech' ? 1 : this.bpm / snapshot.song.bpm); await this.init(); if (ticket !== this.intent) return;
         if(scope==='section')this.startBeat=DotWave.Arrangement.range(snapshot,this.audition.sectionId).fromBeat;
         this.install(audio, seconds, true); this.bpm = snapshot.song.bpm; this.pending = false; this.changed();
       } catch (e) { if(ticket===this.intent&&revision===this.refreshRevision){this.pending=false;this.changed(e);} }

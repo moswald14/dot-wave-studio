@@ -1,4 +1,4 @@
-# Dot Wave Studio 2.8.0 source
+# Dot Wave Studio 2.11.0 source
 
 No package installation is required. Use Node.js 24 or a compatible current Node release.
 
@@ -60,7 +60,7 @@ A kept waveform may contain optional `patchTone` metadata. Existing wave data wi
 
 Notes may contain optional `vocal` metadata (`lyric`, `phones`, `vibrato`, `breath`, `formant`). Melody, song and pattern validation retain it; note-cache keys include it so equal pitches with different words cannot reuse the wrong audio. Existing notes without metadata keep their old representation and rendering. Vocal instruments without metadata sing ah. Classic export rejects singing and lyric data instead of silently dropping it.
 
-`dsp/vocal-lexicon.js` contains 124,082 first-pronunciation spellings from a pinned CMUdict revision. Its source hash and license are in `vocal-credits/`. `prepare-vocal-lexicon.py` verifies that source hash before generating the module and embeds the license into the HTML. The lookup is lazy and UI-only; saved notes contain explicit phones, so the worker does not need to parse or carry the dictionary. Normal builds have no new dependencies or network requests.
+`dsp/vocal-lexicon.js` contains 124,082 first-pronunciation spellings from a pinned CMUdict revision. Its source hash and license are in `vocal-credits/`. `prepare-vocal-lexicon.py` verifies that source hash before generating the module and embeds the license into the HTML. The lookup is lazy and UI-only; saved notes contain explicit phones, so the worker does not need to parse or carry the dictionary. Normal builds have no new dependencies or network requests. The 2.11 bundle embeds the shared DSP/instrument source once in a script node; the main page executes it directly and the worker reads the same node text plus its message handler. This keeps the offline document self-contained without duplicating the instrument bank.
 
 `vocals-ui.js` owns the vocal room, lyric assignment, note pronunciation and expression controls. Lyrics apply atomically to selected notes or the part, and excess words reject before mutation. Details stay closed until requested, preserving space for the note editor. MIDI exports include type-5 lyric events and program 54 for singing; MIDI decoding reports lyric events separately from notes. WAV and Studio projects preserve the complete sound and editable recipe respectively.
 
@@ -71,3 +71,11 @@ The nine added vocal checks exercise pronunciation, unknown-word and count failu
 `capture-tools.js` shares single-voice pitch analysis between the browser and worker. Original Hum DSP supplies stable pitch frames and cycle extraction; HumPhrase supplies median-filtered phrase conversion. Insertions validate a complete cloned project before commit. `capture-ui.js` owns temporary reviewed takes and microphone/analysis generation tokens; stale device permission, decode and worker responses cannot replace newer takes. The original PCM stays separate from derived notes and outlines. Six capture integration checks and five controller lifecycle checks accompany the original 91 checks.
 
 `python package-release.py --out <new.zip>` creates a deterministic offline download using an explicit source allowlist, complete source, Classic, credits, examples and the reusable skill. Every entry is hashed and read back after packaging. Existing outputs are refused.
+
+## Voice Lab / Wave DNA (2.11.0)
+
+`dsp/speech-dsp.js` validates bounded, portable speech recipes and renders resolved phoneme segments through the existing vocal engine. `fromText` resolves the local dictionary in the main page; worker rendering needs only the saved codes. The optional `voiceLab` project field defaults to an empty document for older saves. Optional `song.audio[].speech` retains each placement's independent recipe. PCM and recipe are replaced together through `core.placeSpeech`, with candidate validation before assignment. Regular song playback uses the kept PCM; only an explicit update regenerates it.
+
+`speech-ui.js` owns the phrase editor, real waveform, phoneme controls, recipe files and cycle-to-wave handoff. Preview/render jobs use generation tickets so navigation, edits and Stop cannot apply stale results. `app.js` integrates the shared audio transport and checks the current project revision before adding an asynchronous render to Arrange. Wave DNA import checks recording conflicts before merging a kit. Classic export rejects meaningful speech drafts or recipes rather than silently losing them. Scoped Gallery shares begin with a clean project and preserve the existing audio/private-kit restrictions.
+
+`node --test speech-verify.cjs speech-project-verify.cjs` covers speech parameter effects, invalid data and resource limits, exact pauses, deterministic rendering, worker availability without a dictionary, independent placements, replacement at clip limits, atomic failures, project round trips and share exclusions. The complete built-page integration check also executes the shipped app and worker source to exercise waveform data, Undo/Redo, recipe/WAV downloads, focused-text saving, imports and reopening/updating independent speech clips. Its DOM, canvas layout and physical audio-device boundaries are simulated; those checks do not establish visual layout or speaker quality.

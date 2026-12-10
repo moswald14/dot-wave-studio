@@ -10,7 +10,7 @@
   const STORE = 'dot-wave-v2-draft', MASTER = 'dot-wave-v2-master', LIBRARY = 'dot-wave-v2-library';
   let p = C.blank(), undo = [], redo = [], savedVersion = null, revision = 0, fileMode = 'project', fileTicket = 0;
   let saveTimer, toastTimer, gesture = null, lastExportAudio = null;
-  let waveNudgeKey=null,woof=null,vocals=null,capture=null;
+  let waveNudgeKey=null,woof=null,vocals=null,capture=null,speech=null,speechJob=0;
   const ui = {step:'sound', part:'melody', sound:'stock-sine', drum:0, beatBar:0, grid:.25, length:.5, velocity:.65,
     noteMode:'draw', selected:[], cursor:0, zoom:1, songZoom:1, songFit:true,follow:true,showMixer:false,solo:[],section:null,clip:null, editTarget:null, pattern:null,
     noteBase:48, recover:null, recovered:false, busy:false, exportScope:'song', exportRate:44100, lyricTrack:null, noteCursor:0,
@@ -24,6 +24,7 @@
   const ideas=IdeasPanel({C,ui,getProject:()=>p,replaceMelody:melody=>{p.melody=melody;},commit,showModal,notify,esc});
   const market=MarketPanel({C,audio,ui,getProject:()=>p,commit,render,chooseFile,esc});
   const share=SharePanel({C,audio,getProject:()=>p,showModal,esc,notify,download});
+  speech=SpeechPanel({C,audio,ui,getProject:()=>p,commit,changed,render,setStep,chooseFile,download,notify,esc,addSpeech:()=>keepSpeech(),updateSpeech:id=>keepSpeech(id),openSpeech,prepare:prepareSpeech});
   function keepPatchTone(go=false){const title=$('sound-name')?.value||ui.soundName;let kept;commit(()=>{kept=C.savePatchTone(p,title,woof.state.rootMode);ui.sound=kept.id;p.melody.tracks.find(t=>t.id===ui.part).instrument=kept.id;},'Patch tone kept with its two editable voices. Ready for your melody.');if(go&&kept)setStep('melody');}
   function notify(text, error = false) {
     $('status').textContent = text; $('status').classList.toggle('busy', error);
@@ -32,7 +33,7 @@
   }
   function announce(text) { $('status').textContent = text; $('status').classList.remove('busy'); }
   function estimate(project) { return project.song.audio.reduce((sum, c) => sum + c.samples.length * 4, 0) + JSON.stringify({...project, song:{...project.song,audio:[]}}).length * 2; }
-  function checkpoint() { return {project:structuredClone(p), clip:ui.clip && {...ui.clip}, bytes:estimate(p)}; }
+  function checkpoint() { return {project:structuredClone(p), clip:ui.clip && {...ui.clip}, speechClip:speech?.state.clipId||null, bytes:estimate(p)}; }
   function trimHistory() { while (undo.length > 24 || (undo.length > 1 && undo.reduce((sum, s) => sum + s.bytes, 0) > 64000000)) undo.shift(); }
   function changed(text, paint = true) {
     revision++; lastExportAudio = null; $('save-state').textContent = 'Unsaved changes · keeping a browser draft';
@@ -45,13 +46,13 @@
     resetWaveNudge();if(typeof woof!=='undefined'&&woof)woof.state.grouped=false;
     const before = checkpoint();
     try { fn(); undo.push(before); trimHistory(); redo = []; changed(text, paint); return true; }
-    catch (error) { p = before.project; ui.clip = before.clip; render(); notify(error.message, true); return false; }
+    catch (error) { p = before.project; ui.clip = before.clip; speech?.loadClip(before.speechClip||null); render(); notify(error.message, true); return false; }
   }
   function history(direction) {
-    if(typeof woof!=='undefined')woof?.stop();resetWaveNudge();const focusedWave=document.activeElement?.dataset?.wave;
+    cancelSpeechWork();if(typeof woof!=='undefined')woof?.stop();resetWaveNudge();const focusedWave=document.activeElement?.dataset?.wave;
     const from = direction === 'undo' ? undo : redo, to = direction === 'undo' ? redo : undo;
     if (!from.length) return;
-    to.push(checkpoint()); const previous = from.pop(); p = previous.project; ui.clip = previous.clip; ui.selected = []; ui.editTarget = null;
+    to.push(checkpoint()); const previous = from.pop(); p = previous.project; ui.clip = previous.clip; ui.selected = []; ui.editTarget = null;speech?.loadClip(previous.speechClip||null);
     ui.beatBar = Math.min(ui.beatBar, p.beat.pattern.bars - 1); changed(direction === 'undo' ? 'Previous edit restored.' : 'Edit restored.');
     if(focusedWave&&ui.step==='sound'&&ui.soundMode==='wave')$('wave-'+ui.shaper.side)?.focus({preventScroll:true});
   }
@@ -71,7 +72,7 @@
     return project;
   }
   function setStep(step) {
-    if (!steps.includes(step)) return;if(step!=='sound'){market.cancel();capture?.cancel();cancelVoiceCapture();woof?.stop();} ui.step = step; ui.selected = [];
+    if (!steps.includes(step)) return;if(step!=='sound')cancelSpeechWork();if(step!=='sound'){market.cancel();capture?.cancel();cancelVoiceCapture();woof?.stop();} ui.step = step; ui.selected = [];
     document.documentElement.style.setProperty('--accent', colors[step]);
     if (location.hash !== '#' + step) window.history.replaceState(null, '', '#' + step);
     render();
@@ -85,7 +86,7 @@
     $('loop').checked=audio.loop;
     $('song-play').textContent = audio.playing && audio.scope === 'song' ? '♪ Song playing' : '▶ Hear song';
   }
-  function scopeForStep() { return ui.step === 'arrange' || ui.step === 'export' ? 'song' : ui.step; }
+  function scopeForStep() { if(ui.step==='sound'&&ui.soundMode==='speech')return 'speech';return ui.step === 'arrange' || ui.step === 'export' ? 'song' : ui.step; }
   function renderNav() {
     const details = {sound: `${p.library.length} sounds`, beat:`${p.beat.pattern.bars} measure${p.beat.pattern.bars === 1 ? '' : 's'} · ${Math.round(p.beat.pattern.swing * 100)}% swing`,
       melody:`${p.melody.tracks.reduce((s,t) => s+t.notes.length,0)} notes · ${p.melody.bars} measures`, arrange:`${p.song.bars} measures · ${p.song.tracks.length} tracks`, export:'WAV · MIDI · project'};
@@ -133,7 +134,7 @@
   function patternShelf() {
     return `<section class="panel shelf"><div class="shelf-head"><h2>YOUR PATTERN BOX <span class="mini-badge">${p.patterns.length+p.beatShelf.length}</span></h2><div><button class="quiet" data-action="import-pattern">Import</button><button class="quiet" data-action="export-pattern">Export selected</button><button class="quiet danger" data-action="remove-pattern">Remove</button></div></div><div class="shelf-tiles">${p.patterns.map(item => `<button draggable="true" class="pattern-tile ${ui.pattern===item.id?'selected':''}" data-action="pick-pattern" data-id="${esc(item.id)}" data-kind="pattern"><span class="pattern-icon">▂ ▆ ▃ ▅</span><strong>${esc(item.name)}</strong><small>${item.duration/4} measures · ${item.notes.length} notes</small></button>`).join('')}${p.beatShelf.map(item => `<button draggable="true" class="pattern-tile beat" data-action="pick-pattern" data-id="${esc(item.id)}" data-kind="beat"><span class="pattern-icon">▪ · ▪ · ▪ ▪ · ▪</span><strong>${esc(item.name)}</strong><small>${item.pattern.bars} measures · BEAT</small></button>`).join('')}${!p.patterns.length&&!p.beatShelf.length?'<p class="empty-shelf">Keep a beat or melody, then drag it into your song.</p>':''}</div></section>`;
   }
-  function soundModeTabs(){return `<div class="sound-mode-tabs" aria-label="Choose a sound source">${[['capture','Capture / hum'],['wave','Patch tones'],['market','Coin wave'],['woof','🐾 WOOFpad'],['vocals','Vocals'],['real','Recorded instruments'],['voice','Capture your voice']].map(([mode,label])=>`<button data-action="sound-mode" data-mode="${mode}" aria-pressed="${ui.soundMode===mode}" class="${ui.soundMode===mode?'active':''}">${label}</button>`).join('')}</div>`;}
+  function soundModeTabs(){return `<div class="sound-mode-tabs" aria-label="Choose a sound source">${[['capture','Capture / hum'],['wave','Patch tones'],['market','Coin wave'],['woof','🐾 WOOFpad'],['vocals','Vocals'],['speech','Voice Lab / Wave DNA'],['real','Recorded instruments'],['voice','Capture your voice']].map(([mode,label])=>`<button data-action="sound-mode" data-mode="${mode}" aria-pressed="${ui.soundMode===mode}" class="${ui.soundMode===mode?'active':''}">${label}</button>`).join('')}</div>`;}
   function instrumentPreviewButton(id,name){return `<button class="mini-play" data-action="preview-instrument" data-id="instrument-${esc(id)}" data-instrument="${esc(id)}" data-name="${esc(name)}" aria-label="Play ${esc(name)} for 3 seconds" aria-pressed="false"><span class="mini-icon">▶</span><span class="mini-time">3s</span><span class="mini-pitch">Recorded</span></button>`;}
   function recordedInstrumentsView(){return heading(1,'Play something real.','Recorded attacks, resonances, and decays. Ready offline, ready for your notes.')+soundModeTabs()+`<section class="panel"><div class="panel-head"><h2>THE INSTRUMENT ROOM</h2><span class="chip">10 instruments · 39 recordings</span></div><div class="instrument-room">${C.Sample.catalog().map(item=>`<article class="instrument-card"><div class="instrument-glyph" aria-hidden="true">${({0:'♬',24:'♯',33:'♭',40:'∿',42:'∿',73:'♩',56:'♪',66:'♫',46:'♮',13:'▥'})[item.program]||'♬'}</div><h3>${esc(item.name)}</h3><p>${item.sampleCount} recorded pitches · ${item.sustain?'held notes':'natural decay'}</p>${instrumentPreviewButton(item.id,item.name)}<button class="secondary" data-action="use-instrument" data-instrument="${item.id}">Use in melody →</button></article>`).join('')}</div><div class="sample-credit">Recordings from <a href="https://github.com/nbrosowsky/tonejs-instruments" target="_blank" rel="noopener">tonejs-instruments</a> · CC BY 3.0. Credits and source details are included in the download.</div></section>`+next('melody','Paint a melody','Pick a recorded instrument, then play or draw your notes.');}
   function voiceCaptureView(){
@@ -187,6 +188,7 @@
     return `<aside class="precision-inspector">${tabs}<div class="precision-inspector-body">${body}</div></aside>`;
   }
   function soundView() {
+    if(ui.soundMode==='speech')return heading(1,'Words you can reshape.','Build a voice phrase. Edit its sound pieces. Keep the Wave DNA with your song.')+soundModeTabs()+speech.view();
     if(ui.soundMode==='market')return heading(1,'Play a price chart.','Turn the last day of a coin’s chart into an editable wave.')+soundModeTabs()+market.view();
     if(ui.soundMode==='capture')return heading(1,'A little sound can go anywhere.','Capture → shape a patch → beat → melody & vocals → arrange → export.')+soundModeTabs()+capture.view();
     if(ui.soundMode==='vocals')return heading(1,'Give the song a voice.','Words, held vowels, and little harmonies. Your notes can sing.')+soundModeTabs()+vocals.view();
@@ -260,7 +262,7 @@
     const barBeats=C.Song.beatsPerBar(p.song.meter),barWidth=78*ui.songZoom,beatWidth=barWidth/barBeats,rows=arrangementRows();
     const timeline=`<div class="timeline-scroll ${ui.songFit?'fit-song':''}" id="timeline-scroll"><div class="timeline" id="timeline" style="width:${130+p.song.bars*barWidth}px;--bar-width:${barWidth}px" data-beat-width="${beatWidth}"><div class="timeline-ruler">${Array.from({length:p.song.bars},(_,i)=>`<button data-action="song-cursor" data-beat="${i*barBeats}" aria-label="Go to measure ${i+1}" style="width:${barWidth}px">${i+1}</button>`).join('')}</div>${rows.map(row=>`<div class="timeline-row"><div class="track-heading"><strong>${esc(row.name)}</strong><small>${esc(row.subtitle)}</small>${!['drums','audio','waves'].includes(row.id)?`<button data-action="track-mute" data-id="${esc(row.id)}" aria-label="Mute ${esc(row.name)}" aria-pressed="${row.mute}">M</button><button data-action="track-solo" data-id="${esc(row.id)}" aria-label="Solo ${esc(row.name)}" aria-pressed="${ui.solo.includes(row.id)}">S</button>`:''}</div><div class="track-lane ${row.mute||(ui.solo.length&&!ui.solo.includes(row.id))?'visually-muted':''}" data-lane="${esc(row.id)}">${row.clips.map(c=>`<button class="song-clip ${c.kind} ${sameSelection(ui.clip,c.selection)?'selected':''} ${c.muted?'visually-muted':''}" data-clip="${esc(JSON.stringify(c.selection))}" data-at="${c.start}" data-duration="${c.duration}" style="left:${c.start*beatWidth}px;width:${Math.max(3,c.duration*beatWidth)}px" aria-label="${esc(c.name)} at measure ${(c.start/barBeats+1).toFixed(1)}"><strong>${esc(c.name.split(' · ').at(-1))}</strong>${clipSvg(c.notes,c.cycle||c.duration)}${['phrase','wave'].includes(c.kind)?'<span class="clip-grip"></span>':''}</button>`).join('')}</div></div>`).join('')}<div class="song-cursor" id="song-cursor"></div>${rows.every(r=>!r.clips.length)?'<div class="timeline-empty">Your song starts here.<br>Bring in a beat or melody, or try the starter.</div>':''}</div></div>`;
     const lengths=[...new Set([4,8,12,16,24,32,48,64,p.song.bars])].sort((a,b)=>a-b);
-    const editor=panel('<span class="dot" style="background:var(--blue)"></span> A little idea, a whole song',`<div class="editor-toolbar"><label>Length<select data-change="song-bars">${selectOptions(lengths,p.song.bars)}</select> measures</label><button data-action="fit-song" aria-pressed="${ui.songFit}">Fit song</button><button data-action="zoom-song">${ui.songFit||ui.songZoom===1?'Zoom ＋':'Zoom −'}</button><label><input type="checkbox" data-change="follow-song" ${ui.follow?'checked':''}> Follow</label><button data-action="show-mixer" aria-pressed="${ui.showMixer}">Mixer</button><button data-action="import-midi">Import MIDI</button><button data-action="import-audio">Import WAV</button><button data-action="recording">Record a sound</button></div>${sectionStrip()}${timeline}<div class="editor-hint"><span>Drag clips to move · right edge to repeat · Zoom for fine edits</span><span>CURSOR M${(ui.cursor/barBeats+1).toFixed(1)}</span></div><div class="panel-body control-row"><button data-action="place-pattern">＋ Place selected pattern</button><button data-action="duplicate-clip">Duplicate after</button><button data-action="edit-clip">Edit notes / beat</button><button data-action="delete-clip" class="quiet danger">Delete clip</button></div>`);
+    const editor=panel('<span class="dot" style="background:var(--blue)"></span> A little idea, a whole song',`<div class="editor-toolbar"><label>Length<select data-change="song-bars">${selectOptions(lengths,p.song.bars)}</select> measures</label><button data-action="fit-song" aria-pressed="${ui.songFit}">Fit song</button><button data-action="zoom-song">${ui.songFit||ui.songZoom===1?'Zoom ＋':'Zoom −'}</button><label><input type="checkbox" data-change="follow-song" ${ui.follow?'checked':''}> Follow</label><button data-action="show-mixer" aria-pressed="${ui.showMixer}">Mixer</button><button data-action="import-midi">Import MIDI</button><button data-action="import-audio">Import WAV</button><button data-action="recording">Record a sound</button></div>${sectionStrip()}${timeline}<div class="editor-hint"><span>Drag clips to move · right edge to repeat · Zoom for fine edits</span><span>CURSOR M${(ui.cursor/barBeats+1).toFixed(1)}</span></div><div class="panel-body control-row"><button data-action="place-pattern">＋ Place selected pattern</button><button data-action="duplicate-clip">Duplicate after</button><button data-action="edit-clip">Edit notes / beat / speech</button><button data-action="delete-clip" class="quiet danger">Delete clip</button></div>`);
     return heading(4,'Let the idea grow.','A little space. A moment that returns. A song with somewhere to go.')+`<div class="stage-content"><div>${editor}${mixerView()}${patternShelf()}</div>${clipInspector()}</div>`+next('export','Keep & export','<b>All the pieces, in one place.</b> Ready to take it with you?');
   }
   function fitTimeline() {
@@ -290,7 +292,7 @@
     const c=C.findClip(p,ui.clip);
     if(!c) return panel('The little details','<div class="panel-body"><div class="inspector-empty">Choose a clip in your song to adjust its level, position, repeats, and feel.</div><hr><div class="caption">A SHARED WORKFLOW</div><p class="subtle">Keep patterns in the box.<br>Drag them into the song.<br>Edit each copy independently.<br>Undo whenever you like.</p></div>','','inspector');
     const type=ui.clip.type, at=type==='notes'?Math.min(...c.notes.map(n=>n.start)):c.start;
-    return panel('This placement',`<div class="panel-body"><div class="caption">${esc(type.toUpperCase())} CLIP</div><label class="field">Name<input maxlength="48" data-change="clip-name" value="${esc(c.name||p.song.beats.find(b=>b.id===c.beatId)?.name||'Beat')}"></label><label class="field">At beat<input type="number" min="0" max="316" step="0.25" data-change="clip-start" value="${at}"></label>${type==='phrase'?`<label class="field">Repeats<input type="number" min="1" max="64" data-change="clip-repeats" value="${c.repeats}"></label>`:''}${range('clip-volume','Level',Math.round((c.volume??1)*100),0,100,1,'%')}${range('clip-pan','Balance',Math.round((c.pan||0)*100),-100,100,1,'%')}${range('clip-pitch','Pitch',c.pitch||0,-24,24,1,' st')}<label class="field-inline"><input type="checkbox" data-change="clip-mute" ${c.mute?'checked':''}> Mute this clip</label><hr>${type==='phrase'||type==='beat'||type==='notes'?'<button class="secondary button-full" data-action="edit-clip">Edit this clip →</button>':''}<button class="button-full quiet danger" data-action="delete-clip" style="margin-top:9px">Delete placement</button><p class="subtle" style="margin-top:10px">${type==='phrase'?'Edits affect this copy. Your pattern box and other placements keep their own notes.':'Changes belong to this placement.'}</p></div>`,'','inspector');
+    return panel('This placement',`<div class="panel-body"><div class="caption">${esc(type.toUpperCase())} CLIP</div><label class="field">Name<input maxlength="48" data-change="clip-name" value="${esc(c.name||p.song.beats.find(b=>b.id===c.beatId)?.name||'Beat')}"></label><label class="field">At beat<input type="number" min="0" max="316" step="0.25" data-change="clip-start" value="${at}"></label>${type==='phrase'?`<label class="field">Repeats<input type="number" min="1" max="64" data-change="clip-repeats" value="${c.repeats}"></label>`:''}${range('clip-volume','Level',Math.round((c.volume??1)*100),0,100,1,'%')}${range('clip-pan','Balance',Math.round((c.pan||0)*100),-100,100,1,'%')}${range('clip-pitch','Pitch',c.pitch||0,-24,24,1,' st')}<label class="field-inline"><input type="checkbox" data-change="clip-mute" ${c.mute?'checked':''}> Mute this clip</label><hr>${type==='audio'&&c.speech?'<button class="secondary button-full" data-action="edit-clip">Edit in Voice Lab →</button>':type==='phrase'||type==='beat'||type==='notes'?'<button class="secondary button-full" data-action="edit-clip">Edit this clip →</button>':''}<button class="button-full quiet danger" data-action="delete-clip" style="margin-top:9px">Delete placement</button><p class="subtle" style="margin-top:10px">${type==='phrase'?'Edits affect this copy. Your pattern box and other placements keep their own notes.':'Changes belong to this placement.'}</p></div>`,'','inspector');
   }
   function exportView() {
     const count=p.song.tracks.reduce((sum,t)=>sum+t.notes.length+(t.phrases||[]).reduce((n,c)=>n+c.notes.length*c.repeats,0),0), seconds=p.song.bars*C.Song.beatsPerBar(p.song.meter)*60/p.song.bpm;
@@ -314,7 +316,7 @@
     const nextScroll = $('piano-scroll') || $('timeline-scroll') || $('shape-plot-scroll'), savedScroll = scrollMemory.get(ui.step);
     if (nextScroll && savedScroll) { nextScroll.scrollLeft = savedScroll[0]; nextScroll.scrollTop = savedScroll[1]; }
     if(ui.step==='arrange')fitTimeline();
-    if(ui.step==='sound'&&ui.soundMode==='wave')paintWaves();if(ui.step==='sound'&&ui.soundMode==='voice')paintVoiceTake(); if(ui.step==='export'&&lastExportAudio) paintExport(lastExportAudio);if(ui.step==='sound'&&ui.soundMode==='capture')capture.paint();if(ui.step==='sound'&&ui.soundMode==='market')market.paint();renderMiniPlayers();
+    if(ui.step==='sound'&&ui.soundMode==='wave')paintWaves();if(ui.step==='sound'&&ui.soundMode==='voice')paintVoiceTake(); if(ui.step==='export'&&lastExportAudio) paintExport(lastExportAudio);if(ui.step==='sound'&&ui.soundMode==='capture')capture.paint();if(ui.step==='sound'&&ui.soundMode==='market')market.paint();if(ui.step==='sound'&&ui.soundMode==='speech')speech.paint();renderMiniPlayers();
   }
   function drawCanvas(canvas, table, color, dots=false, side=null) {
     if(!canvas) return;
@@ -422,9 +424,9 @@
 
   const actions={
     'share-creation':()=>share.shareDialog(ui.exportScope),
-    step:b=>setStep(b.dataset.step), play:()=>togglePlay(), stop:()=>{capture.cancel();woof.stop();audio.stop();cancelVoiceCapture();cancelRecording();render();announce('All sound stopped. Your work is here.');},
-    'song-play':()=>{woof.stop();return audio.playing&&audio.scope==='song'?audio.stop():audio.play(p,'song',ui.cursor,{soloIds:ui.solo});},
-    'sound-mode':b=>{market.cancel();capture.cancel();woof.stop();cancelVoiceCapture();ui.soundMode=b.dataset.mode;render();},
+    step:b=>setStep(b.dataset.step), play:()=>togglePlay(), stop:()=>{cancelSpeechWork();capture.cancel();woof.stop();audio.stop();cancelVoiceCapture();cancelRecording();render();announce('All sound stopped. Your work is here.');},
+    'song-play':()=>{cancelSpeechWork(false);woof.stop();return audio.playing&&audio.scope==='song'?audio.stop():audio.play(p,'song',ui.cursor,{soloIds:ui.solo});},
+    'sound-mode':b=>{cancelSpeechWork();market.cancel();capture.cancel();woof.stop();cancelVoiceCapture();ui.soundMode=b.dataset.mode;render();},
     'preview-instrument':b=>previewInstrument(b),
     'use-instrument':b=>{commit(()=>p.melody.tracks.find(t=>t.id===ui.part).instrument=b.dataset.instrument,'Recorded instrument assigned to this melody part.');setStep('melody');},
     'voice-phone':b=>{cancelVoiceCapture();ui.phone=b.dataset.code;ui.voiceNotice='';render();},
@@ -439,12 +441,12 @@
     'voice-add-phrase':()=>{const captured=phraseAudio();addAudio(captured,p.voiceBank.name+' phrase');setStep('arrange');},
     'voice-export-phrase':()=>{const captured=phraseAudio();download(C.IO.encodeWav(captured.samples,captured.rate),'audio/wav','voice-phrase.wav');},
     undo:()=>history('undo'),redo:()=>history('redo'),open:()=>chooseFile('project'),save:()=>saveProject(),
-    new:()=>newDialog(),starter:()=>{audio.stop();capture.cancel();commit(()=>{p=shareSounds(C.starter());ui.solo=[];ui.section=null;ui.clip=null;ui.editTarget=null;ui.selected=[];ui.cursor=0;ui.noteBase=48;ui.beatBar=0;ui.recovered=true;},'Windowlight is ready. Every note and placement is yours to edit.');setStep('arrange');$('modal').close();},
-    recover:()=>{const data=shareSounds(C.open(JSON.parse(ui.recover)));audio.stop();capture.cancel();commit(()=>{p=data;ui.solo=[];ui.section=null;ui.recovered=true;ui.selected=[];ui.clip=null;ui.cursor=0;},'Your previous draft is back. Save a project file to keep it.');},
+    new:()=>newDialog(),starter:()=>{cancelSpeechWork();audio.stop();capture.cancel();commit(()=>{p=shareSounds(C.starter());ui.solo=[];ui.section=null;ui.clip=null;ui.editTarget=null;ui.selected=[];ui.cursor=0;ui.noteBase=48;ui.beatBar=0;ui.recovered=true;speech.loadClip(null);},'Windowlight is ready. Every note and placement is yours to edit.');setStep('arrange');$('modal').close();},
+    recover:()=>{const data=shareSounds(C.open(JSON.parse(ui.recover)));cancelSpeechWork();audio.stop();capture.cancel();commit(()=>{p=data;ui.solo=[];ui.section=null;ui.recovered=true;ui.selected=[];ui.clip=null;ui.cursor=0;speech.loadClip(null);},'Your previous draft is back. Save a project file to keep it.');},
     'dismiss-recover':()=>{ui.recovered=true;ui.recover=null;render();},
     help:()=>helpDialog(),listen:()=>listenDialog(),classic:()=>classicDialog(),
     'close-modal':()=>$('modal').close(),
-    'confirm-new':()=>{audio.stop();capture.cancel();commit(()=>{p=shareSounds(C.blank());ui.solo=[];ui.section=null;Object.assign(ui,{selected:[],clip:null,editTarget:null,cursor:0,beatBar:0,recovered:true});},'A fresh page. Previous work is one Undo away.');$('modal').close();setStep('sound');},
+    'confirm-new':()=>{cancelSpeechWork();audio.stop();capture.cancel();commit(()=>{p=shareSounds(C.blank());ui.solo=[];ui.section=null;Object.assign(ui,{selected:[],clip:null,editTarget:null,cursor:0,beatBar:0,recovered:true});speech.loadClip(null);},'A fresh page. Previous work is one Undo away.');$('modal').close();setStep('sound');},
     'random-wave':b=>commit(()=>{setShapePoints(b.dataset.side,C.S.smoothPoints(Array.from({length:32},()=>Math.random()*2-1)));},'A new shape to play with.'),
     'clear-wave':b=>commit(()=>{setShapePoints(b.dataset.side,Array(32).fill(0));},'Wave cleared. Draw a new one.'),
     'remove-effect':b=>commit(()=>p.patch.project.effects.splice(+b.dataset.index,1),'Effect removed.'),
@@ -573,6 +575,7 @@
   }
   function editClip() {
     const c=C.findClip(p,ui.clip);C.assert(c,'Choose a clip first.');
+    if(ui.clip.type==='audio'&&c.speech){editSpeech(c.id);return;}
     if(ui.clip.type==='beat') {
       const beat=p.song.beats.find(b=>b.id===c.beatId);ui.editTarget={...ui.clip};
       commit(()=>{p.beat={name:beat.name,pattern:C.clone(beat.pattern),volume:beat.volume};ui.beatBar=0;},'Beat opened as a draft. Add it to the song to make a new independent placement.');setStep('beat');return;
@@ -602,8 +605,9 @@
   function saveProject() { download(C.serialize(p),'application/json','studio.json');savedVersion=revision;$('save-state').textContent='Project sent to Downloads';saveDraft();clearTimeout(toastTimer);$('toast').classList.remove('visible');announce('Project saved. Keep the downloaded file to edit again.'); }
   async function readFile(file,mode) {
     if(mode==='market-csv')C.assert(file.size<=1000000,'Choose a price CSV under 1 MB.');
-    C.assert(file.size<45*1024*1024,'Choose a file under 45 MB.');const ticket=++fileTicket;
+    C.assert(file.size<45*1024*1024,'Choose a file under 45 MB.');const ticket=++fileTicket,speechStamp={job:speechJob,revision,intent:audio.intent};
     const buffer=await file.arrayBuffer();if(ticket!==fileTicket)return;
+    if(mode==='wave-dna'){if(speechStamp.job!==speechJob||speechStamp.revision!==revision||speechStamp.intent!==audio.intent)return;speech.accept(JSON.parse(new TextDecoder().decode(buffer)));return;}
     if(mode==='market-csv'){market.readCSV(new TextDecoder().decode(buffer),file.name);return;}
     if(mode==='capture'){const decoded=C.IO.decodeWav(buffer);await capture.accept(decoded,file.name);return;}
     if(mode==='patch-tone'){woof.read(JSON.parse(new TextDecoder().decode(buffer)));return;}
@@ -614,7 +618,7 @@
       const creation=data?.kind==='dot-studio-creation';
       if(creation){C.assert(data.version===1&&Object.hasOwn(StudioShare.scopes,data.scope),'Choose a Studio share file.');C.assert(data.project,'This share file has a preview. Choose it in the Gallery to listen.');}
       const value=shareSounds(C.open(creation?data.project:data));
-      capture.cancel();woof.stop();audio.stop();commit(()=>{p=value;ui.solo=[];ui.section=null;ui.selected=[];ui.clip=null;ui.editTarget=null;ui.cursor=0;ui.beatBar=0;ui.recovered=true;},'Project opened with its sounds and editable music. Playback is stopped.');
+      cancelSpeechWork();capture.cancel();woof.stop();audio.stop();commit(()=>{p=value;ui.solo=[];ui.section=null;ui.selected=[];ui.clip=null;ui.editTarget=null;ui.cursor=0;ui.beatBar=0;ui.recovered=true;speech.loadClip(null);},'Project opened with its sounds and editable music. Playback is stopped.');
       setStep(creation?({song:'arrange',melody:'melody',beat:'beat',sound:'sound'})[data.scope]:'arrange');return;
     }
     if(mode==='midi') { const midi=C.IO.decode(buffer);commit(()=>{
@@ -627,6 +631,45 @@
     if(mode==='pattern'){commit(()=>{
       C.assert(p.patterns.length<32,'The pattern box holds 32 melodies.');const incoming=C.W.validateBundle({kind:'dot-wave-library',version:1,waves:data.waves||[]});const merge=C.W.prepareImport(p.library,incoming,()=>C.id('sound'));p.library=merge.waves;const pattern=C.checkedPattern({...data,id:C.id('pattern'),instrument:merge.remap.get(data.instrument)||data.instrument},C.signals(p.library,p.voiceBank));p.patterns.push(pattern);ui.pattern=pattern.id;
     },'Editable pattern added to your box.');}
+  }
+  function cancelSpeechWork(stop = true) {
+    speechJob++;speech?.cancel();
+    if(stop&&audio.scope==='speech')audio.stop();
+  }
+  function prepareSpeech() {
+    cancelSpeechWork(false);capture.cancel();woof.stop();cancelVoiceCapture();audio.stop();
+  }
+  function openSpeech(value) {
+    const opened=C.Speech.unpack(value),incoming=opened.voiceBank;
+    let bank=p.voiceBank;
+    if(incoming){
+      const conflicts=Object.keys(incoming.takes).filter(code=>bank.takes[code]&&JSON.stringify(bank.takes[code])!==JSON.stringify(incoming.takes[code]));
+      C.assert(!conflicts.length,'This Wave DNA uses different recorded sounds for '+conflicts.join(', ')+'. Open it in an empty voice-kit session to keep both kits intact.');
+      bank=C.Voice.validate({...bank,name:Object.keys(bank.takes).length?bank.name:incoming.name,takes:{...bank.takes,...incoming.takes}});
+    }
+    prepareSpeech();
+    const kept=commit(()=>{p.voiceLab=opened.recipe;p.voiceBank=bank;},'Wave DNA opened. Every speech sound and its timing are editable.');
+    if(kept){speech.loadClip(null);ui.soundMode='speech';setStep('sound');}
+    return kept;
+  }
+  function editSpeech(id) {
+    const clip=p.song.audio.find(item=>item.id===id);C.assert(clip?.speech,'Choose a speech clip first.');
+    prepareSpeech();
+    const kept=commit(()=>{p.voiceLab={...C.Speech.validate(clip.speech),name:clip.name.slice(0,48)};},'This speech copy is open. Update clip when you are ready; other copies keep their sound.');
+    if(kept){speech.loadClip(id);ui.soundMode='speech';setStep('sound');}
+  }
+  async function keepSpeech(clipId=null) {
+    const own=++speechJob,stamp=revision,intent=audio.intent,project=structuredClone(p);
+    C.assert(project.voiceLab.segments.length,'Build speech before adding it to your song.');
+    announce('Rendering speech and keeping its editable Wave DNA…');
+    const rendered=await audio.render(project,'speech',{rate:22050});
+    if(own!==speechJob||stamp!==revision||intent!==audio.intent||ui.step!=='sound'||ui.soundMode!=='speech'){
+      if(own===speechJob)notify('Speech changed while rendering. Add or update it again to keep your latest edit.');
+      return false;
+    }
+    const kept=commit(()=>{ui.clip=C.placeSpeech(p,project.voiceLab,rendered,ui.cursor,clipId);},clipId?'This speech clip is updated. Its position and mix are kept.':'Speech added with editable Wave DNA. Reopen it from Arrange.');
+    if(kept){speech.loadClip(ui.clip.id);setStep('arrange');}
+    return kept;
   }
   function checkAudioRoom(duration) {
     C.assert(p.song.audio.length<8,'Keep up to eight recordings.');
@@ -851,7 +894,7 @@
     if(event.defaultPrevented)return;
     if(!['ArrowUp','ArrowDown'].includes(event.key))resetWaveNudge();
     const editing=event.target.closest('input,textarea,select,[contenteditable]');const mod=event.ctrlKey||event.metaKey;
-    if(event.key==='Escape'){capture.cancel();woof.stop();audio.stop();cancelVoiceCapture();cancelRecording();finishGesture(true);return;}
+    if(event.key==='Escape'){cancelSpeechWork();capture.cancel();woof.stop();audio.stop();cancelVoiceCapture();cancelRecording();finishGesture(true);return;}
     if(mod&&event.key.toLowerCase()==='s'){event.preventDefault();saveProject();return;}
     if(mod&&event.key.toLowerCase()==='o'){event.preventDefault();chooseFile('project');return;}
     if(event.key==='Enter'&&event.target.matches('[data-change="shape-height"]')){event.preventDefault();changes['shape-height'](event.target);return;}
@@ -866,10 +909,10 @@
     if(ui.step==='melody'&&ui.selected.length&&event.key.startsWith('Arrow')){event.preventDefault();if(event.key==='ArrowLeft'||event.key==='ArrowRight'){const delta=event.key==='ArrowLeft'?-ui.grid:ui.grid;moveNotes(event.shiftKey?0:delta,0,event.shiftKey?delta:0);}else moveNotes(0,event.key==='ArrowUp'?1:-1,0);}
   });
   document.addEventListener('keyup',resetWaveNudge);document.addEventListener('pointerdown',resetWaveNudge,true);window.addEventListener('blur',resetWaveNudge);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){woof.stop();audio.stop();cancelRecording();}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelSpeechWork();woof.stop();audio.stop();cancelRecording();}});
   window.addEventListener('beforeunload',event=>{if(revision&&savedVersion!==revision){event.preventDefault();event.returnValue='';}});
-  window.addEventListener('pagehide',()=>{woof.stop();audio.stop();cancelRecording();});
-  let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(ui.step==='sound')paintWaves();if(ui.step==='export'&&lastExportAudio)paintExport(lastExportAudio);if(ui.step==='arrange')fitTimeline();capture.paint();market.paint();},150);});
+  window.addEventListener('pagehide',()=>{cancelSpeechWork();woof.stop();audio.stop();cancelRecording();});
+  let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(ui.step==='sound')paintWaves();if(ui.step==='export'&&lastExportAudio)paintExport(lastExportAudio);if(ui.step==='arrange')fitTimeline();capture.paint();market.paint();if(ui.step==='sound'&&ui.soundMode==='speech')speech.paint();},150);});
   window.addEventListener('hashchange',()=>{const step=location.hash.slice(1);if(steps.includes(step))setStep(step);});
   document.addEventListener('toggle',event=>{const key=event.target.dataset?.shapeDetails;if(key)ui.shaper[key]=event.target.open;},true);
   let lastStep=-1,lastMiniPaint=0;
@@ -888,5 +931,5 @@
   Promise.all([StudioStore.get('draft'),StudioStore.get('voiceBank')]).then(([draft,bank])=>{if(revision!==initialRevision||ui.recovered)return;if(draft)ui.recover=draft;if(bank)p.voiceBank=C.Voice.validate(bank);render();}).catch(()=>{});
   window.addEventListener('pagehide',()=>{cancelVoiceCapture();cancelRecording();});
   // Read-only snapshot helpers for a review or a future studio integration.
-  window.DotWaveStudio=Object.freeze({version:'2.10.1',snapshot:()=>C.serialize(p),get state(){return {step:ui.step,playing:audio.playing,pending:audio.pending,scope:audio.scope,revision,selected:[...ui.selected]};}});
+  window.DotWaveStudio=Object.freeze({version:'2.11.0',snapshot:()=>C.serialize(p),get state(){return {step:ui.step,playing:audio.playing,pending:audio.pending,scope:audio.scope,revision,selected:[...ui.selected]};}});
 })();

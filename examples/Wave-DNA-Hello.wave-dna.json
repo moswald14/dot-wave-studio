@@ -1,0 +1,314 @@
+{
+  "kind": "dot-wave-dna-file",
+  "version": 1,
+  "recipe": {
+    "kind": "dot-wave-dna",
+    "version": 1,
+    "name": "Hello tiny universe",
+    "text": "Hello tiny universe. Make a little wave.",
+    "voice": "vocal-clear",
+    "pitch": 55,
+    "speed": 1,
+    "color": 0,
+    "breath": 0.12,
+    "segments": [
+      {
+        "id": "sound-1",
+        "word": "Hello",
+        "phone": "HH",
+        "duration": 0.045,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-2",
+        "word": "Hello",
+        "phone": "AH",
+        "duration": 0.14,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-3",
+        "word": "Hello",
+        "phone": "L",
+        "duration": 0.065,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-4",
+        "word": "Hello",
+        "phone": "OW",
+        "duration": 0.14,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-5",
+        "word": "pause",
+        "phone": "SIL",
+        "duration": 0.07,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-6",
+        "word": "tiny",
+        "phone": "T",
+        "duration": 0.055,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-7",
+        "word": "tiny",
+        "phone": "AY",
+        "duration": 0.14,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-8",
+        "word": "tiny",
+        "phone": "N",
+        "duration": 0.075,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-9",
+        "word": "tiny",
+        "phone": "IY",
+        "duration": 0.14,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-10",
+        "word": "pause",
+        "phone": "SIL",
+        "duration": 0.07,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-11",
+        "word": "universe",
+        "phone": "Y",
+        "duration": 0.065,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-12",
+        "word": "universe",
+        "phone": "UW",
+        "duration": 0.14,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-13",
+        "word": "universe",
+        "phone": "N",
+        "duration": 0.075,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-14",
+        "word": "universe",
+        "phone": "AH",
+        "duration": 0.14,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-15",
+        "word": "universe",
+        "phone": "V",
+        "duration": 0.085,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-16",
+        "word": "universe",
+        "phone": "ER",
+        "duration": 0.14,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-17",
+        "word": "universe",
+        "phone": "S",
+        "duration": 0.085,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-18",
+        "word": "pause",
+        "phone": "SIL",
+        "duration": 0.07,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-19",
+        "word": "Make",
+        "phone": "M",
+        "duration": 0.075,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-20",
+        "word": "Make",
+        "phone": "EY",
+        "duration": 0.14,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-21",
+        "word": "Make",
+        "phone": "K",
+        "duration": 0.055,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-22",
+        "word": "pause",
+        "phone": "SIL",
+        "duration": 0.07,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-23",
+        "word": "a",
+        "phone": "AH",
+        "duration": 0.14,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-24",
+        "word": "pause",
+        "phone": "SIL",
+        "duration": 0.07,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-25",
+        "word": "little",
+        "phone": "L",
+        "duration": 0.065,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-26",
+        "word": "little",
+        "phone": "IH",
+        "duration": 0.14,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-27",
+        "word": "little",
+        "phone": "T",
+        "duration": 0.055,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-28",
+        "word": "little",
+        "phone": "AH",
+        "duration": 0.14,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-29",
+        "word": "little",
+        "phone": "L",
+        "duration": 0.065,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-30",
+        "word": "pause",
+        "phone": "SIL",
+        "duration": 0.07,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-31",
+        "word": "wave",
+        "phone": "W",
+        "duration": 0.065,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-32",
+        "word": "wave",
+        "phone": "EY",
+        "duration": 0.14,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      },
+      {
+        "id": "sound-33",
+        "word": "wave",
+        "phone": "V",
+        "duration": 0.085,
+        "pitch": 0,
+        "level": 0.8,
+        "color": 0
+      }
+    ]
+  }
+}

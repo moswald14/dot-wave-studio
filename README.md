@@ -6,7 +6,7 @@ A small, playful music studio: **Capture → Patch → Beat → Melody / Vocals 
 
 **[Open Dot Wave Studio 2 online](https://moswald14.github.io/dot-wave-studio/)** — the complete studio on GitHub Pages. Projects and voice takes stay in your browser or downloaded project files. Use **Open** to bring a saved project from the local edition; browser drafts are separate for each website.
 
-Download [Dot Wave Studio 2.10.1](releases/Dot-Wave-Studio-2.10.1.html), then open that HTML file in a browser. The guided studio, recorded instrument bank and built-in singing voices work offline.
+Download [Dot Wave Studio 2.11.0](releases/Dot-Wave-Studio-2.11.0.html), then open that HTML file in a browser. The guided studio, recorded instrument bank and built-in singing voices work offline.
 
 For development, install Node.js 24 or newer. No dependency installation is needed:
 
@@ -17,6 +17,12 @@ node serve.cjs
 ```
 
 Open the local URL printed by the server. The build writes self-contained HTML files to `dist/`. `npm test`, `npm run build` and `npm start` are equivalent shortcuts.
+
+## Voice Lab / Wave DNA
+
+**Sound → Voice Lab / Wave DNA** turns a short phrase into editable speech. Type words or explicit pronunciation codes, then adjust individual sound lengths, pitch, level and voice color while inspecting the real waveform. Listen to the full phrase, export its WAV, or save its portable Wave DNA recipe.
+
+Speech placed in Arrange retains its recipe. Choose **Edit in Voice Lab**, make changes, then **Update clip** to regenerate only that placement. Project files and Undo preserve both the rendered audio and editable source. **Vowel → wave A/B** connects a steady voice cycle to the existing waveform shaper. See the [Voice Lab guide](Voice-Lab-guide.md) and [editable example](examples/Wave-DNA-Hello.studio.json).
 
 ## Timed lyrics and longer recordings
 
@@ -74,7 +80,7 @@ See [Wave Shaper controls](Wave-Shaper-guide.md) and the [studio guide](START-HE
 
 ## Verification and source
 
-The [91 core checks](reports/verification-2.8.0.json) run alongside six capture checks, five microphone and analysis lifecycle checks, and seven music generation and coin import checks. It covers audio/file formats, existing-project migration, voice-controller cancellation, waveform editing, pins, section rendering, solo/export separation, live audio replacement, held-key Undo grouping, keyboard focus, vocal pronunciation, pitched rendering, saved lyrics, independent vocal clips and timed MIDI lyrics. Browser checks are recorded separately; passing automated checks does not verify physical microphone, speaker or touch-device quality.
+The [2.11 verification report](reports/verification-2.11.0.json) covers audio/file formats, existing-project migration, microphone and analysis lifecycle, waveform editing, live playback, independent singing and speech clips, timed lyrics, Wave DNA import/export, speech parameter limits, and scoped sharing. The [complete-app workflow checks](reports/dom-2.11.0.json) exercise the shipped HTML and audio worker through editing, downloads, Undo/Redo, project replacement and reopening clips. Canvas layout and audio-device nodes are simulated in those checks; they do not verify physical microphone, speaker or touch-device quality.
 
 [Studio checks](https://github.com/moswald14/dot-wave-studio/actions/workflows/studio-checks.yml) runs the suite on each push to `main` and pull request. It also rebuilds the downloadable HTML in a temporary folder and checks that it matches the file in `releases/` byte for byte, with Classic and sample credits preserved. Run `node check-release.cjs` locally for the same build check. Three Pages package checks verify the online entry, its credits and the publication file list. Tests have read-only repository access. Successful pushes to `main` deploy the checked website through a separate job with Pages-only publishing permissions.
 

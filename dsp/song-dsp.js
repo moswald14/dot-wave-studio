@@ -5,6 +5,7 @@
  const D=typeof module!=='undefined'&&module.exports?require('./drum-dsp.js'):root.DrumDSP;
  const Sample=typeof module!=='undefined'&&module.exports?require('./sampler-dsp.js'):root.SamplerDSP;
  const Vocal=typeof module!=='undefined'&&module.exports?require('./vocal-dsp.js'):root.VocalDSP;
+ const Speech=typeof module!=='undefined'&&module.exports?require('./speech-dsp.js'):root.SpeechDSP;
  if(!S||!D)throw new Error('SongDSP needs StudioDSP and DrumDSP.');
  const C=typeof module!=='undefined'&&module.exports?require('./clip-dsp.js'):root.ClipDSP;
  const MAX_NOTES=10000,MAX_BEATS=320,MAX_AUDIO_SECONDS=120,DRUM_NOTES={kick:36,snare:38,hat:42,perc:75};
@@ -62,7 +63,7 @@
    if(!(Array.isArray(samples)||ArrayBuffer.isView(samples))||!Number.isInteger(samples.length)||samples.length<1||samples.length>rate*60)throw new Error('Each imported audio clip must be at most 60 seconds.');
    audioSeconds+=samples.length/rate;if(audioSeconds>MAX_AUDIO_SECONDS+0.00001)throw new Error(`Imported audio can total at most ${MAX_AUDIO_SECONDS} seconds.`);
    const copy=new Float32Array(samples.length);for(let i=0;i<samples.length;i++)copy[i]=number(samples[i],-1,1,'audio sample');
-   return {id:id(clip.id,'audio ID'),name:text(clip.name,64,'audio clip name'),start:number(clip.start,0,MAX_BEATS,'audio position'),...C.controls(clip),rate,samples:copy};
+   return {id:id(clip.id,'audio ID'),name:text(clip.name,64,'audio clip name'),start:number(clip.start,0,MAX_BEATS,'audio position'),...C.controls(clip),rate,samples:copy,...(clip.speech!==undefined?{speech:Speech.validate(clip.speech)}:{})};
   });unique(audio,'audio');
   const waves=list(value.waves??[],128,'waveform clips').map(v=>({...C.wave(v),id:id(v.id,'wave clip ID'),name:text(v.name,64,'wave clip name')}));unique(waves,'wave clip');
   return {name:text(value.name,64,'song name'),bpm:number(value.bpm,40,240,'song tempo'),bars,meter:m,loop:{start:loop.start,end:loop.end},tracks,beats,clips,audio,waves};

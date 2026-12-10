@@ -11,7 +11,7 @@
   const Shape = node ? require('./shaping.js') : root.WaveShape;
   const Arrangement=node?require('./arrangement.js'):root.ArrangementTools;
   const Sample=dep('sampler-dsp','SamplerDSP'),Voice=dep('voice-dsp','VoiceDSP');
-  const Vocal=dep('vocal-dsp','VocalDSP');
+  const Vocal=dep('vocal-dsp','VocalDSP'), Speech=dep('speech-dsp','SpeechDSP');
   const Capture=node?require('./capture-tools.js'):root.CaptureTools;
   const clone = value => JSON.parse(JSON.stringify(value));
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -30,7 +30,7 @@
     song.name = 'Untitled session'; song.bpm = 96; song.bars = 8; song.loop = {start: 0, end: 8}; song.tracks = [];
     const pattern = D.validatePattern({bpm: 96, swing: 0, bars: 1, meter: {numerator: 4, denominator: 4}, tracks: D.defaultTracks()});
     return {kind: 'dot-studio-project', version: 2, library: W.stockWaves(), patch: patchDefault(),
-      melody, beat: {name: 'Pocket groove', volume: .55, pattern}, song, patterns: [], beatShelf: [], sections:[],voiceBank:Voice.blank(),compatibility: {}};
+      melody, beat: {name: 'Pocket groove', volume: .55, pattern}, song, patterns: [], beatShelf: [], sections:[],voiceBank:Voice.blank(),voiceLab:Speech.blank(),compatibility: {}};
   }
   function syncTempo(p, bpm) {
     assert(Number.isFinite(bpm) && bpm >= 40 && bpm <= 240, 'Choose a tempo from 40 to 240 BPM.');
@@ -90,7 +90,7 @@
       const pattern = D.validatePattern(b.pattern); assert(D.allTracks(pattern).every(t => bank[t.waveId]), 'A saved beat sound is missing.');
       return {id: b.id, name: name(b.name, 48), pattern, volume: clamp(Number.isFinite(b.volume) ? b.volume : .55, 0, 1)};
     });
-    const result = {kind: value.kind, version: 2, library, patch, melody, beat, song, patterns, beatShelf: beats,voiceBank,sections:Arrangement.sections(value.sections||[],song.bars),
+    const result = {kind: value.kind, version: 2, library, patch, melody, beat, song, patterns, beatShelf: beats,voiceBank,voiceLab:value.voiceLab===undefined?Speech.blank():Speech.validate(value.voiceLab),sections:Arrangement.sections(value.sections||[],song.bars),
       compatibility: value.compatibility && typeof value.compatibility === 'object' ? clone(value.compatibility) : {}};
     syncTempo(result, song.bpm); return result;
   }
@@ -109,6 +109,7 @@
   function serialize(p) { const v = validate(p); return JSON.stringify({...v, song: encodeSong(v.song)}, null, 2); }
   function legacy(p) {
     const v = validate(p), c = v.compatibility;
+    assert(JSON.stringify(v.voiceLab)===JSON.stringify(Speech.blank())&&!v.song.audio.some(clip=>clip.speech),'Voice Lab and Wave DNA need a Studio 2 project. Save the Studio project to keep editing, or export WAV for the sound.');
     assert(!v.melody.tracks.concat(v.song.tracks).some(t=>t.instrument.startsWith('vocal-')||t.notes.some(n=>n.vocal)||(t.phrases||[]).some(c=>c.notes.some(n=>n.vocal)))&&!v.patterns.some(t=>t.instrument.startsWith('vocal-')||t.notes.some(n=>n.vocal)),'Singing voices and lyrics need a Studio 2 project. Export WAV to keep the sound, or save a Studio project to keep editing.');
     assert(!v.library.some(w=>w.patchTone),'Editable patch tones need a Studio 2 project. Export WAV for Classic listening, or keep the Studio project for editing.');
     assert(!v.melody.tracks.concat(v.song.tracks).some(t=>t.room>0),'Room ambience needs a new Studio project, or export WAV to keep its sound.');
@@ -170,6 +171,22 @@
     const c = {id: id('beatclip'), beatId: b.id, start: at, volume: 1, pan: 0, pitch: 0, fadeIn: 0, fadeOut: 0, mute: false}; p.song.clips.push(c);
     return {type: 'beat', id: c.id};
   }
+  // Store the audio and its independent editable recipe together. Validate the
+  // candidate before assigning it, so a failed insertion never alters the song.
+  function placeSpeech(p, recipe, rendered, at = 0, clipId = null) {
+    const speech = Speech.validate(recipe);
+    assert(speech.segments.length, 'Build speech before adding it to your song.');
+    const previous = clipId === null ? null : p.song.audio.find(clip => clip.id === clipId);
+    assert(clipId === null || previous?.speech, 'That speech clip is no longer in the song. Add a new clip instead.');
+    const clip = {...(previous || {id:id('speech'), start:at, volume:.7, pan:0, pitch:0, mute:false}),
+      name:speech.name, rate:rendered.rate, samples:Float32Array.from(rendered.samples||rendered.left), speech};
+    const audio = previous ? p.song.audio.map(item => item.id === clipId ? clip : item) : [...p.song.audio, clip];
+    const candidate = {...p, song:{...p.song, loop:{...p.song.loop}, audio}};
+    extend(candidate, clip.start + clip.samples.length / clip.rate * p.song.bpm / 60 / 2 ** ((clip.pitch || 0) / 12));
+    const checked = Song.validateSong(candidate.song, signals(p.library,p.voiceBank));
+    p.song = checked;
+    return {type:'audio', id:clip.id};
+  }
   function findClip(p, selection) {
     if (!selection) return null;
     if (selection.type === 'phrase') return p.song.tracks.find(t => t.id === selection.trackId)?.phrases?.find(c => c.id === selection.id);
@@ -213,6 +230,7 @@
     return scope === 'song' || scope === 'melody' ? Song.lyricTracks(scopeSong(p, scope)) : [];
   }
   function render(p, scope, rate = 44100, options = {}) {
+    if(scope==='speech')return Speech.render(p.voiceLab,{rate,bank:p.voiceBank});
     if(scope==='capture-preview')return Capture.preview(p.samples,p.rate,rate);
     if (scope === 'preview') return renderSoundPreview(p.wave,{rate});
     if (scope === 'patch-preview') return renderPatchPreview(p.patch,p.target,{rate});
@@ -287,7 +305,7 @@
     for (let b = 1; b < 8; b++) p.song.clips.push({...clone(first), id: id('beatclip'), start: b * 4});
     return validate(p);
   }
-  const api = {S, D, Song, M, W, IO, FX, Collision, Patch,savePatchTone,loadPatchTone,Shape,Sample,Voice,Vocal,Capture,Arrangement,renderSoundPreview, renderPatchPreview, clone, clamp, id, assert, blank, starter, validate, open, serialize, legacy,
+  const api = {S, D, Song, M, W, IO, FX, Collision, Patch,savePatchTone,loadPatchTone,Shape,Sample,Voice,Vocal,Speech,placeSpeech,Capture,Arrangement,renderSoundPreview, renderPatchPreview, clone, clamp, id, assert, blank, starter, validate, open, serialize, legacy,
     signals, syncTempo, saveSound, setSoundFromWave, patternFromPart, checkedPattern, extend, addPattern, addBeat,
     findClip, clipLength, noteKey, transformNotes, scopeSong, lyricTracks, render, encodeStereo, encodeSong};
   if (node) module.exports = api; else root.DotWave = api;
