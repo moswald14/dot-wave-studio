@@ -50,27 +50,27 @@
       waves: clone(p.waves || [])};
   }
   function fromBase64(text) {
-    assert(typeof text === 'string' && text.length < 32000000 && /^[A-Za-z0-9+/]*={0,2}$/.test(text), 'Invalid saved audio.');
-    const binary = node ? Buffer.from(text, 'base64') : Uint8Array.from(atob(text), c => c.charCodeAt(0));
+    assert(typeof text === 'string' && text.length <= Math.ceil((Song.MAX_AUDIO_SAMPLES*2+44)/3)*4 && /^[A-Za-z0-9+/]*={0,2}$/.test(text), 'Invalid saved audio.');
+    let binary;if(node)binary=Buffer.from(text,'base64');else {const padding=text.endsWith('==')?2:text.endsWith('=')?1:0;binary=new Uint8Array(Math.floor(text.length*3/4)-padding);let pos=0;for(let i=0;i<text.length;i+=32768){const part=atob(text.slice(i,i+32768));for(let n=0;n<part.length;n++)binary[pos++]=part.charCodeAt(n);}}
     return binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength);
   }
   function toBase64(buffer) {
     if (node) return Buffer.from(buffer).toString('base64');
-    const bytes = new Uint8Array(buffer); let text = '';
-    for (let i = 0; i < bytes.length; i += 16384) text += String.fromCharCode(...bytes.subarray(i, i + 16384));
-    return btoa(text);
+    const bytes = new Uint8Array(buffer); const chunks=[];
+    for (let i=0;i<bytes.length;i+=24576)chunks.push(btoa(String.fromCharCode(...bytes.subarray(i,i+24576))));
+    return chunks.join('');
   }
   function encodeSong(song) {
-    return {...song, audio: song.audio.map(({samples, ...c}) => ({...c, wav: toBase64(IO.encodeWav(samples, c.rate))}))};
+    return {...song, audio: song.audio.map(({samples,right, ...c}) => ({...c, wav: toBase64(IO.encodeWav(right?{left:samples,right}:samples, c.rate))}))};
   }
   function decodeSong(song) {
     assert(song && Array.isArray(song.audio) && song.audio.length <= 8, 'The song audio list is invalid.');
-    let duration = 0;
+    let duration = 0,sampleCount=0;
     return {...song, audio: song.audio.map(c => {
-      if (!c.wav) { duration += c.samples?.length / c.rate; assert(duration <= Song.MAX_AUDIO_SECONDS + 0.00001, `Imported audio can total at most ${Song.MAX_AUDIO_SECONDS} seconds.`); return c; }
-      const decoded = IO.decodeWav(fromBase64(c.wav)); duration += decoded.duration;
+      if (!c.wav) { sampleCount+=(c.samples?.length||0)*(c.right?2:1);assert(sampleCount<=Song.MAX_AUDIO_SAMPLES,'Audio exceeds the sample budget.');duration += c.samples?.length / c.rate; assert(duration <= Song.MAX_AUDIO_SECONDS + 0.00001, `Imported audio can total at most ${Song.MAX_AUDIO_SECONDS} seconds.`); return c; }
+      const decoded = IO.decodeWav(fromBase64(c.wav),{preserveStereo:true,maxSeconds:Song.MAX_AUDIO_CLIP_SECONDS,maxSamples:Song.MAX_AUDIO_SAMPLES-sampleCount});sampleCount+=decoded.samples.length*(decoded.right?2:1); duration += decoded.duration;
       assert(duration <= Song.MAX_AUDIO_SECONDS + 0.00001, `Imported audio can total at most ${Song.MAX_AUDIO_SECONDS} seconds.`);
-      const {wav, ...rest} = c; return {...rest, rate: decoded.rate, samples: decoded.samples};
+      const {wav, ...rest} = c; return {...rest, rate: decoded.rate, samples: decoded.samples,...(decoded.right?{right:decoded.right}:{})};
     })};
   }
   function validate(value) {
@@ -109,6 +109,7 @@
   function serialize(p) { const v = validate(p); return JSON.stringify({...v, song: encodeSong(v.song)}, null, 2); }
   function legacy(p) {
     const v = validate(p), c = v.compatibility;
+    assert(v.song.bars<=64&&v.song.audio.every(a=>!a.right&&a.samples.length/a.rate<=60)&&v.song.audio.reduce((n,a)=>n+a.samples.length/a.rate,0)<=120,'Long songs and stereo clips need a Studio 2 project. Save the Studio project or export WAV.');
     assert(JSON.stringify(v.voiceLab)===JSON.stringify(Speech.blank())&&!v.song.audio.some(clip=>clip.speech),'Voice Lab and Wave DNA need a Studio 2 project. Save the Studio project to keep editing, or export WAV for the sound.');
     assert(!v.melody.tracks.concat(v.song.tracks).some(t=>t.instrument.startsWith('vocal-')||t.notes.some(n=>n.vocal)||(t.phrases||[]).some(c=>c.notes.some(n=>n.vocal)))&&!v.patterns.some(t=>t.instrument.startsWith('vocal-')||t.notes.some(n=>n.vocal)),'Singing voices and lyrics need a Studio 2 project. Export WAV to keep the sound, or save a Studio project to keep editing.');
     assert(!v.library.some(w=>w.patchTone),'Editable patch tones need a Studio 2 project. Export WAV for Classic listening, or keep the Studio project for editing.');
@@ -148,7 +149,7 @@
   }
   function extend(p, endBeat) {
     const barBeats = Song.beatsPerBar(p.song.meter), bars = Math.ceil(endBeat / barBeats);
-    assert(bars <= 64 && endBeat <= 320, 'That placement runs past the 64-measure song limit.');
+    assert(bars <= Song.MAX_BARS && endBeat <= Song.MAX_BEATS, 'That placement runs past the 300-measure song limit.');
     p.song.bars = Math.max(p.song.bars, bars); p.song.loop.end = p.song.bars;
   }
   function addPattern(p, pattern, at, targetId) {

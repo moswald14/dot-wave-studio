@@ -195,18 +195,18 @@ require('./shaper-verify.cjs')(C,test);
 require('./woof-verify.cjs')(C,test);
 require('./vocal-verify.cjs')(C,test);
 
-test('Embedded vocals reopen up to 120 seconds with the existing per-clip and count limits',()=>{
+test('Embedded audio reopens up to 480 seconds with long-clip and count limits',()=>{
   const rate=8000;
   const clip=(id,seconds,start)=>({id,name:id,start,rate,
     samples:new Float32Array(rate*seconds).fill(.25)});
   const p=C.blank();
-  p.song.audio=[clip('main-take',60,0),clip('second-take',60,12)];
+  p.song.audio=[clip('main-take',360,0),clip('second-take',120,12)];
   const reopened=C.open(JSON.parse(C.serialize(p)));
   assert.deepEqual(reopened.song.audio.map(({start,samples})=>[start,samples.length,samples[0]]),
-    [[0,rate*60,.25],[12,rate*60,.25]]);
+    [[0,rate*360,.25],[12,rate*120,.25]]);
   const tooLong={...reopened.song,audio:[...reopened.song.audio,clip('extra-take',1,20)]};
-  assert.throws(()=>C.Song.validateSong(tooLong),/total.*120 seconds/);
-  assert.throws(()=>C.Song.validateSong({...p.song,audio:[clip('long-take',61,0)]}),/each.*60 seconds/i);
+  assert.throws(()=>C.Song.validateSong(tooLong),/total.*480 seconds/);
+  assert.throws(()=>C.Song.validateSong({...p.song,audio:[clip('long-take',361,0)]}),/each.*360 seconds/i);
   assert.throws(()=>C.Song.validateSong({...p.song,audio:Array.from({length:9},(_,i)=>clip('clip-'+i,1,0))}),/audio clips/);
 });
 

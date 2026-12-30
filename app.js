@@ -32,7 +32,7 @@
     toastTimer = setTimeout(() => $('toast').classList.remove('visible'), error ? 6500 : 3600);
   }
   function announce(text) { $('status').textContent = text; $('status').classList.remove('busy'); }
-  function estimate(project) { return project.song.audio.reduce((sum, c) => sum + c.samples.length * 4, 0) + JSON.stringify({...project, song:{...project.song,audio:[]}}).length * 2; }
+  function estimate(project) { return project.song.audio.reduce((sum, c) => sum + (c.samples.length+(c.right?.length||0)) * 4, 0) + JSON.stringify({...project, song:{...project.song,audio:[]}}).length * 2; }
   function checkpoint() { return {project:structuredClone(p), clip:ui.clip && {...ui.clip}, speechClip:speech?.state.clipId||null, bytes:estimate(p)}; }
   function trimHistory() { while (undo.length > 24 || (undo.length > 1 && undo.reduce((sum, s) => sum + s.bytes, 0) > 64000000)) undo.shift(); }
   function changed(text, paint = true) {
@@ -261,8 +261,8 @@
   function arrangementView() {
     const barBeats=C.Song.beatsPerBar(p.song.meter),barWidth=78*ui.songZoom,beatWidth=barWidth/barBeats,rows=arrangementRows();
     const timeline=`<div class="timeline-scroll ${ui.songFit?'fit-song':''}" id="timeline-scroll"><div class="timeline" id="timeline" style="width:${130+p.song.bars*barWidth}px;--bar-width:${barWidth}px" data-beat-width="${beatWidth}"><div class="timeline-ruler">${Array.from({length:p.song.bars},(_,i)=>`<button data-action="song-cursor" data-beat="${i*barBeats}" aria-label="Go to measure ${i+1}" style="width:${barWidth}px">${i+1}</button>`).join('')}</div>${rows.map(row=>`<div class="timeline-row"><div class="track-heading"><strong>${esc(row.name)}</strong><small>${esc(row.subtitle)}</small>${!['drums','audio','waves'].includes(row.id)?`<button data-action="track-mute" data-id="${esc(row.id)}" aria-label="Mute ${esc(row.name)}" aria-pressed="${row.mute}">M</button><button data-action="track-solo" data-id="${esc(row.id)}" aria-label="Solo ${esc(row.name)}" aria-pressed="${ui.solo.includes(row.id)}">S</button>`:''}</div><div class="track-lane ${row.mute||(ui.solo.length&&!ui.solo.includes(row.id))?'visually-muted':''}" data-lane="${esc(row.id)}">${row.clips.map(c=>`<button class="song-clip ${c.kind} ${sameSelection(ui.clip,c.selection)?'selected':''} ${c.muted?'visually-muted':''}" data-clip="${esc(JSON.stringify(c.selection))}" data-at="${c.start}" data-duration="${c.duration}" style="left:${c.start*beatWidth}px;width:${Math.max(3,c.duration*beatWidth)}px" aria-label="${esc(c.name)} at measure ${(c.start/barBeats+1).toFixed(1)}"><strong>${esc(c.name.split(' · ').at(-1))}</strong>${clipSvg(c.notes,c.cycle||c.duration)}${['phrase','wave'].includes(c.kind)?'<span class="clip-grip"></span>':''}</button>`).join('')}</div></div>`).join('')}<div class="song-cursor" id="song-cursor"></div>${rows.every(r=>!r.clips.length)?'<div class="timeline-empty">Your song starts here.<br>Bring in a beat or melody, or try the starter.</div>':''}</div></div>`;
-    const lengths=[...new Set([4,8,12,16,24,32,48,64,p.song.bars])].sort((a,b)=>a-b);
-    const editor=panel('<span class="dot" style="background:var(--blue)"></span> A little idea, a whole song',`<div class="editor-toolbar"><label>Length<select data-change="song-bars">${selectOptions(lengths,p.song.bars)}</select> measures</label><button data-action="fit-song" aria-pressed="${ui.songFit}">Fit song</button><button data-action="zoom-song">${ui.songFit||ui.songZoom===1?'Zoom ＋':'Zoom −'}</button><label><input type="checkbox" data-change="follow-song" ${ui.follow?'checked':''}> Follow</label><button data-action="show-mixer" aria-pressed="${ui.showMixer}">Mixer</button><button data-action="import-midi">Import MIDI</button><button data-action="import-audio">Import WAV</button><button data-action="recording">Record a sound</button></div>${sectionStrip()}${timeline}<div class="editor-hint"><span>Drag clips to move · right edge to repeat · Zoom for fine edits</span><span>CURSOR M${(ui.cursor/barBeats+1).toFixed(1)}</span></div><div class="panel-body control-row"><button data-action="place-pattern">＋ Place selected pattern</button><button data-action="duplicate-clip">Duplicate after</button><button data-action="edit-clip">Edit notes / beat / speech</button><button data-action="delete-clip" class="quiet danger">Delete clip</button></div>`);
+    const lengths=[...new Set([4,8,12,16,24,32,48,64,96,128,192,256,300,p.song.bars])].sort((a,b)=>a-b);
+    const editor=panel('<span class="dot" style="background:var(--blue)"></span> A little idea, a whole song',`<div class="editor-toolbar"><label>Length<select data-change="song-bars">${selectOptions(lengths,p.song.bars)}</select> measures</label><button data-action="fit-song" aria-pressed="${ui.songFit}">Fit song</button><button data-action="zoom-song">${ui.songFit||ui.songZoom===1?'Zoom ＋':'Zoom −'}</button><label><input type="checkbox" data-change="follow-song" ${ui.follow?'checked':''}> Follow</label><button data-action="show-mixer" aria-pressed="${ui.showMixer}">Mixer</button><button data-action="import-midi">Import MIDI</button><button data-action="import-audio" title="Up to 6 minutes, stereo preserved, 32 million total channel samples">Import WAV</button><button data-action="recording">Record a sound</button></div>${sectionStrip()}${timeline}<div class="editor-hint"><span>Drag clips to move · right edge to repeat · Zoom for fine edits</span><span>CURSOR M${(ui.cursor/barBeats+1).toFixed(1)}</span></div><div class="panel-body control-row"><button data-action="place-pattern">＋ Place selected pattern</button><button data-action="duplicate-clip">Duplicate after</button><button data-action="edit-clip">Edit notes / beat / speech</button><button data-action="delete-clip" class="quiet danger">Delete clip</button></div>`);
     return heading(4,'Let the idea grow.','A little space. A moment that returns. A song with somewhere to go.')+`<div class="stage-content"><div>${editor}${mixerView()}${patternShelf()}</div>${clipInspector()}</div>`+next('export','Keep & export','<b>All the pieces, in one place.</b> Ready to take it with you?');
   }
   function fitTimeline() {
@@ -292,7 +292,7 @@
     const c=C.findClip(p,ui.clip);
     if(!c) return panel('The little details','<div class="panel-body"><div class="inspector-empty">Choose a clip in your song to adjust its level, position, repeats, and feel.</div><hr><div class="caption">A SHARED WORKFLOW</div><p class="subtle">Keep patterns in the box.<br>Drag them into the song.<br>Edit each copy independently.<br>Undo whenever you like.</p></div>','','inspector');
     const type=ui.clip.type, at=type==='notes'?Math.min(...c.notes.map(n=>n.start)):c.start;
-    return panel('This placement',`<div class="panel-body"><div class="caption">${esc(type.toUpperCase())} CLIP</div><label class="field">Name<input maxlength="48" data-change="clip-name" value="${esc(c.name||p.song.beats.find(b=>b.id===c.beatId)?.name||'Beat')}"></label><label class="field">At beat<input type="number" min="0" max="316" step="0.25" data-change="clip-start" value="${at}"></label>${type==='phrase'?`<label class="field">Repeats<input type="number" min="1" max="64" data-change="clip-repeats" value="${c.repeats}"></label>`:''}${range('clip-volume','Level',Math.round((c.volume??1)*100),0,100,1,'%')}${range('clip-pan','Balance',Math.round((c.pan||0)*100),-100,100,1,'%')}${range('clip-pitch','Pitch',c.pitch||0,-24,24,1,' st')}<label class="field-inline"><input type="checkbox" data-change="clip-mute" ${c.mute?'checked':''}> Mute this clip</label><hr>${type==='audio'&&c.speech?'<button class="secondary button-full" data-action="edit-clip">Edit in Voice Lab →</button>':type==='phrase'||type==='beat'||type==='notes'?'<button class="secondary button-full" data-action="edit-clip">Edit this clip →</button>':''}<button class="button-full quiet danger" data-action="delete-clip" style="margin-top:9px">Delete placement</button><p class="subtle" style="margin-top:10px">${type==='phrase'?'Edits affect this copy. Your pattern box and other placements keep their own notes.':'Changes belong to this placement.'}</p></div>`,'','inspector');
+    return panel('This placement',`<div class="panel-body"><div class="caption">${esc(type.toUpperCase())} CLIP</div><label class="field">Name<input maxlength="48" data-change="clip-name" value="${esc(c.name||p.song.beats.find(b=>b.id===c.beatId)?.name||'Beat')}"></label><label class="field">At beat<input type="number" min="0" max="1496" step="0.25" data-change="clip-start" value="${at}"></label>${type==='phrase'?`<label class="field">Repeats<input type="number" min="1" max="64" data-change="clip-repeats" value="${c.repeats}"></label>`:''}${range('clip-volume','Level',Math.round((c.volume??1)*100),0,100,1,'%')}${range('clip-pan','Balance',Math.round((c.pan||0)*100),-100,100,1,'%')}${range('clip-pitch','Pitch',c.pitch||0,-24,24,1,' st')}<label class="field-inline"><input type="checkbox" data-change="clip-mute" ${c.mute?'checked':''}> Mute this clip</label><hr>${type==='audio'&&c.speech?'<button class="secondary button-full" data-action="edit-clip">Edit in Voice Lab →</button>':type==='phrase'||type==='beat'||type==='notes'?'<button class="secondary button-full" data-action="edit-clip">Edit this clip →</button>':''}<button class="button-full quiet danger" data-action="delete-clip" style="margin-top:9px">Delete placement</button><p class="subtle" style="margin-top:10px">${type==='phrase'?'Edits affect this copy. Your pattern box and other placements keep their own notes.':'Changes belong to this placement.'}</p></div>`,'','inspector');
   }
   function exportView() {
     const count=p.song.tracks.reduce((sum,t)=>sum+t.notes.length+(t.phrases||[]).reduce((n,c)=>n+c.notes.length*c.repeats,0),0), seconds=p.song.bars*C.Song.beatsPerBar(p.song.meter)*60/p.song.bpm;
@@ -559,7 +559,7 @@
       C.assert(type!=='notes','Use Edit notes to make an independent pattern first.');const next=structuredClone(c);next.id=C.id('clip');next.start+=C.clipLength(p,ui.clip);C.extend(p,next.start+C.clipLength(p,ui.clip));
       if(type==='phrase'){C.assert(p.song.tracks.reduce((n,t)=>n+(t.phrases?.length||0),0)<128,'Keep up to 128 melody clips.');p.song.tracks.find(t=>t.id===ui.clip.trackId).phrases.push(next);}
       else if(type==='beat'){C.assert(p.song.clips.length<128,'Keep up to 128 beat placements.');p.song.clips.push(next);}
-      else if(type==='audio'){checkAudioRoom(c.samples.length/c.rate);p.song.audio.push(next);}
+      else if(type==='audio'){checkAudioRoom(c.samples.length/c.rate,c.samples.length*(c.right?2:1));p.song.audio.push(next);}
       else p.song.waves.push(next);ui.clip={...ui.clip,id:next.id};
     },'Independent copy placed after this clip.');
   }
@@ -605,7 +605,7 @@
   function saveProject() { download(C.serialize(p),'application/json','studio.json');savedVersion=revision;$('save-state').textContent='Project sent to Downloads';saveDraft();clearTimeout(toastTimer);$('toast').classList.remove('visible');announce('Project saved. Keep the downloaded file to edit again.'); }
   async function readFile(file,mode) {
     if(mode==='market-csv')C.assert(file.size<=1000000,'Choose a price CSV under 1 MB.');
-    C.assert(file.size<45*1024*1024,'Choose a file under 45 MB.');const ticket=++fileTicket,speechStamp={job:speechJob,revision,intent:audio.intent};
+    const maxMB=mode==='project'?110:mode==='audio'?100:45;C.assert(file.size<maxMB*1024*1024,'Choose a file under '+maxMB+' MB.');const ticket=++fileTicket,speechStamp={job:speechJob,revision,intent:audio.intent};
     const buffer=await file.arrayBuffer();if(ticket!==fileTicket)return;
     if(mode==='wave-dna'){if(speechStamp.job!==speechJob||speechStamp.revision!==revision||speechStamp.intent!==audio.intent)return;speech.accept(JSON.parse(new TextDecoder().decode(buffer)));return;}
     if(mode==='market-csv'){market.readCSV(new TextDecoder().decode(buffer),file.name);return;}
@@ -625,7 +625,7 @@
       const tracks=midi.tracks.filter(t=>t.notes.length);C.assert(tracks.length,'This MIDI file has no notes.');C.assert(p.song.tracks.length+tracks.length<=8,'This import would exceed eight note tracks.');
       for(const t of tracks)p.song.tracks.push({id:C.id('midi'),name:(t.name||file.name).slice(0,48),instrument:t.channel===9?'drums':'piano',volume:.65,mute:false,notes:t.notes.map(n=>({...n,start:n.start+ui.cursor}))});C.extend(p,ui.cursor+midi.duration);p.song=C.Song.validateSong(p.song,C.signals(p.library,p.voiceBank));
     },'MIDI imported as editable notes using pocket piano and drums. '+midi.warnings.join(' '));setStep('arrange');return; }
-    if(mode==='audio') { const decoded=C.IO.decodeWav(buffer);addAudio(decoded,file.name);return; }
+    if(mode==='audio') { const decoded=C.IO.decodeWav(buffer,{preserveStereo:true,maxSeconds:C.Song.MAX_AUDIO_CLIP_SECONDS});addAudio(decoded,file.name);return; }
     const data=JSON.parse(new TextDecoder().decode(buffer));
     if(mode==='library'){const waves=C.W.validateBundle(data);commit(()=>{p.library=C.W.prepareImport(p.library,waves,()=>C.id('sound')).waves;},'Sound library imported. Existing sounds kept their names and shapes.');return;}
     if(mode==='pattern'){commit(()=>{
@@ -671,14 +671,15 @@
     if(kept){speech.loadClip(ui.clip.id);setStep('arrange');}
     return kept;
   }
-  function checkAudioRoom(duration) {
+  function checkAudioRoom(duration,samples=0) {
+    C.assert(p.song.audio.reduce((sum,c)=>sum+c.samples.length*(c.right?2:1),0)+samples<=C.Song.MAX_AUDIO_SAMPLES,'Audio exceeds the 32 million sample project limit.');
     C.assert(p.song.audio.length<8,'Keep up to eight recordings.');
     C.assert(p.song.audio.reduce((seconds,clip)=>seconds+clip.samples.length/clip.rate,0)+duration<=C.Song.MAX_AUDIO_SECONDS+0.00001,`Imported audio can total at most ${C.Song.MAX_AUDIO_SECONDS} seconds.`);
   }
   function addAudio(decoded,title) {
-    const kept=commit(()=>{checkAudioRoom(decoded.duration);
-      const clip={id:C.id('audio'),name:title.slice(0,64),start:ui.cursor,volume:.7,pan:0,pitch:0,mute:false,rate:decoded.rate,samples:decoded.samples};p.song.audio.push(clip);C.extend(p,ui.cursor+decoded.duration*p.song.bpm/60);ui.clip={type:'audio',id:clip.id};
-    },'Recording added to your song. Stereo files are mixed to mono; their original speed is kept.');if(kept)setStep('arrange');return kept;
+    const kept=commit(()=>{checkAudioRoom(decoded.duration,decoded.samples.length*(decoded.right?2:1));
+      const clip={id:C.id('audio'),name:title.slice(0,64),start:ui.cursor,volume:.7,pan:0,pitch:0,mute:false,rate:decoded.rate,samples:decoded.samples,...(decoded.right?{right:decoded.right}:{})};p.song.audio.push(clip);C.extend(p,ui.cursor+decoded.duration*p.song.bpm/60);ui.clip={type:'audio',id:clip.id};
+    },'Recording added to your song. Stereo files retain both channels; higher channel counts are mixed to mono. Original speed is kept.');if(kept)setStep('arrange');return kept;
   }
   function exportPattern() {
     const pattern=p.patterns.find(x=>x.id===ui.pattern);C.assert(pattern,'Choose a melody pattern first.');
@@ -780,7 +781,7 @@
     'follow-song':e=>{ui.follow=e.checked;},
     'song-bars':e=>commit(()=>{const bars=+e.value,end=bars*C.Song.beatsPerBar(p.song.meter);C.assert(arrangementRows().every(r=>r.clips.every(c=>c.start+c.duration<=end+1e-8)),'Later measures contain music. Move those clips before shortening the song.');C.Arrangement.sections(p.sections,bars);p.song.bars=bars;p.song.loop={start:0,end:bars};ui.cursor=Math.min(ui.cursor,end-1);},'Song length updated.'),
     'clip-name':e=>commit(()=>{const c=C.findClip(p,ui.clip);C.assert(c,'Choose a clip.');if(ui.clip.type==='beat'){const source=p.song.beats.find(b=>b.id===c.beatId),copy={...C.clone(source),id:C.id('beat'),name:e.value.trim()||'Little beat'};C.assert(p.song.beats.length<16,'This song has sixteen beat variations.');p.song.beats.push(copy);c.beatId=copy.id;}else c.name=e.value.trim()||'Little idea';},'Clip renamed.'),
-    'clip-start':e=>commit(()=>setClipStart(num(e.value,0,316)),'Placement moved.'),
+    'clip-start':e=>commit(()=>setClipStart(num(e.value,0,1496)),'Placement moved.'),
     'clip-repeats':e=>commit(()=>{const c=C.findClip(p,ui.clip);c.repeats=Math.round(num(e.value,1,64,1));C.extend(p,c.start+c.duration*c.repeats);},'Clip repeats updated.'),
     'clip-mute':e=>commit(()=>C.findClip(p,ui.clip).mute=e.checked,'Clip mute updated.'),
     'export-scope':e=>{ui.exportScope=e.value;ui.lyricTrack=null;lastExportAudio=null;render();},'export-rate':e=>{ui.exportRate=+e.value;lastExportAudio=null;},'lyric-track':e=>{ui.lyricTrack=e.value;}

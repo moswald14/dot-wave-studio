@@ -88,9 +88,9 @@ test('over-budget speech placement leaves song, duration and loop untouched', ()
   assert.strictEqual(project.song, song);
   assert.equal(song.bars, bars);
   assert.deepEqual(song.loop, loop);
-  project.song.audio = project.song.audio.slice(0, 2).map(clip => ({...clip, samples: new Float32Array(60 * 8000)}));
+  project.song.audio = project.song.audio.slice(0, 2).map((clip,index) => ({...clip, samples: new Float32Array((index?120:360) * 8000)}));
   const full = project.song;
-  assert.throws(() => C.placeSpeech(project, project.voiceLab, audio, 0), /120 seconds/);
+  assert.throws(() => C.placeSpeech(project, project.voiceLab, audio, 0), /480 seconds/);
   assert.strictEqual(project.song, full);
 });
 

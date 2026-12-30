@@ -22,7 +22,7 @@ C.addPattern(p, pattern, 0);
 fs.writeFileSync('/new/output/song.studio.json', C.serialize(p), {flag:'wx'});
 ```
 
-Times and durations are quarter-note beats. MIDI 60 is C4; velocity is 0–1. The four melody parts are `melody`, `chords`, `bass`, `rhythm`, with up to 16 four-beat measures. Songs support up to eight note tracks and 64 measures, using the song meter. Use `C.extend` when adding music; do not silently shorten existing content.
+Times and durations are quarter-note beats. MIDI 60 is C4; velocity is 0–1. The four melody parts are `melody`, `chords`, `bass`, `rhythm`, with up to 16 four-beat measures. Songs support up to eight note tracks, 15,000 notes and 300 measures, using the song meter. Use `C.extend` when adding music; do not silently shorten existing content.
 
 `C.blank()` returns a version-2 project. `C.open(JSON.parse(text))` validates current files and migrates Classic version-1 files. `C.serialize(p)` validates and encodes personal audio into the portable project. Keep private project outputs outside the public repository. `C.validate(p)` returns a validated independent value; it is not an in-place fixer.
 
@@ -72,6 +72,6 @@ fs.writeFileSync('/new/output/song.mid', Buffer.from(C.IO.encode(C.Song.toMidi(p
 const reopened = C.open(JSON.parse(C.serialize(p)));
 ```
 
-`C.render` scopes include `song`, `melody`, `beat`, `sound`; section rendering uses an existing section ID. Use finite exports for sharing, rather than wrapping the end into the start. Audio is capped at five minutes per render. WAV can be stereo; MIDI is a note/lyric interchange and does not reproduce the included samples or synthesized vocal exactly.
+`C.render` scopes include `song`, `melody`, `beat`, `sound`; section rendering uses an existing section ID. Use finite exports for sharing, rather than wrapping the end into the start. Audio is capped at eight minutes and 24 million frames per render. WAV can be stereo; MIDI is a note/lyric interchange and does not reproduce the included samples or synthesized vocal exactly.
 
 After changes, reopen the serialized file and compare notes, sound references, lyrics and placements. Render at a useful sample rate and check finite samples, non-silent intended parts and bounded peaks. Browser-open the saved project for a visible handoff. An offline render alone does not prove physical playback.

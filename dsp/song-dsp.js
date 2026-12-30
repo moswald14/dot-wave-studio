@@ -8,7 +8,7 @@
  const Speech=typeof module!=='undefined'&&module.exports?require('./speech-dsp.js'):root.SpeechDSP;
  if(!S||!D)throw new Error('SongDSP needs StudioDSP and DrumDSP.');
  const C=typeof module!=='undefined'&&module.exports?require('./clip-dsp.js'):root.ClipDSP;
- const MAX_NOTES=10000,MAX_BEATS=320,MAX_AUDIO_SECONDS=120,DRUM_NOTES={kick:36,snare:38,hat:42,perc:75};
+ const MAX_NOTES=15000,MAX_BARS=300,MAX_BEATS=1500,MAX_AUDIO_SECONDS=480,MAX_AUDIO_CLIP_SECONDS=360,MAX_AUDIO_SAMPLES=32000000,MAX_RENDER_SECONDS=480,MAX_RENDER_FRAMES=24000000,DRUM_NOTES={kick:36,snare:38,hat:42,perc:75};
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  function number(v,a,b,label){if(typeof v!=='number'||!Number.isFinite(v)||v<a||v>b)throw new Error(`Invalid ${label}.`);return v;}
  function integer(v,a,b,label){number(v,a,b,label);if(!Number.isInteger(v))throw new Error(`Invalid ${label}.`);return v;}
@@ -29,12 +29,12 @@
  function checkedNote(note){if(!note||typeof note!=='object')throw new Error('Invalid piano note.');return {start:number(note.start,0,MAX_BEATS,'note start'),duration:number(note.duration,1/960,64,'note length'),midi:integer(note.midi,0,127,'MIDI note'),velocity:number(note.velocity,0,1,'note velocity'),...(note.vocal!==undefined?{vocal:Vocal.note(note.vocal)}:{})};}
  function validateSong(value,signals){
   if(!value||typeof value!=='object')throw new Error('Choose a continuityLAB song.');
-  const bars=integer(value.bars,1,64,'song measures'),m=meter(value.meter),loop=value.loop;
+  const bars=integer(value.bars,1,MAX_BARS,'song measures'),m=meter(value.meter),loop=value.loop;
   if(!loop||!Number.isInteger(loop.start)||!Number.isInteger(loop.end)||loop.start<0||loop.end>bars||loop.start>=loop.end)throw new Error('The loop needs a start measure before its end measure.');
   let count=0,phraseCount=0;const phraseIds=new Set();
   const tracks=list(value.tracks,8,'song tracks').map(track=>{
    if(!track||typeof track!=='object')throw new Error('Invalid song track.');
-   const notes=list(track.notes,MAX_NOTES,'piano notes').map(checkedNote);count+=notes.length;if(count>MAX_NOTES)throw new Error('A song can hold at most 10,000 notes.');
+   const notes=list(track.notes,MAX_NOTES,'piano notes').map(checkedNote);count+=notes.length;if(count>MAX_NOTES)throw new Error('A song can hold at most 15,000 notes.');
    const instrument=['piano','drums'].includes(track.instrument)?track.instrument:id(track.instrument,'waveform instrument');
    if(signals&&!['piano','drums'].includes(instrument)&&!signalAt(signals,instrument))throw new Error(`Missing waveform for ${track.name||'a song track'}.`);
    if(signals&&instrument==='drums')for(const key of ['stock-sine','stock-triangle','stock-square'])if(!signalAt(signals,key))throw new Error('The pocket drums need the built-in waveform library.');
@@ -42,7 +42,7 @@
     if(!c||typeof c!=='object')throw Error('Invalid melody pattern clip.');
     const clipId=id(c.id,'pattern clip ID'),duration=number(c.duration,1/64,64,'pattern length'),repeats=integer(c.repeats,1,64,'pattern repeats'),start=number(c.start,0,MAX_BEATS,'pattern start'),local=list(c.notes,2048,'pattern notes').map(checkedNote);
     if(!local.length||local.some(n=>n.start+n.duration>duration+1e-8)||start+duration*repeats>MAX_BEATS+1e-8)throw Error('Pattern notes or repeats exceed the allowed length.');
-    if(phraseIds.has(clipId)||++phraseCount>128)throw Error('Keep unique pattern clips within the 128-clip limit.');phraseIds.add(clipId);count+=local.length*repeats;if(count>MAX_NOTES)throw Error('A song can hold at most 10,000 notes, including pattern repeats.');
+    if(phraseIds.has(clipId)||++phraseCount>128)throw Error('Keep unique pattern clips within the 128-clip limit.');phraseIds.add(clipId);count+=local.length*repeats;if(count>MAX_NOTES)throw Error('A song can hold at most 15,000 notes, including pattern repeats.');
     return {id:clipId,name:text(c.name,48,'pattern name'),sourceId:id(c.sourceId||clipId,'pattern source ID'),start,duration,repeats,notes:local,...C.controls(c)};
    });
    return {id:id(track.id,'track ID'),name:text(track.name,48,'track name'),instrument,...C.controls(track),room:number(track.room??0,0,.6,'track room'),notes,...(phrases.length?{phrases}:{})};
@@ -56,14 +56,17 @@
    return {id:id(beat.id,'beat ID'),name:text(beat.name,48,'beat name'),pattern,volume:number(beat.volume??1,0,1,'beat volume')};
   });unique(beats,'beat');
   const clips=list(value.clips??[],128,'beat placements').map(clip=>{if(!clip||typeof clip!=='object')throw new Error('Invalid beat placement.');const beatId=id(clip.beatId,'saved beat ID');if(!beats.some(b=>b.id===beatId))throw new Error('A placed beat is missing from the saved beats.');return {id:id(clip.id,'placement ID'),beatId,start:number(clip.start,0,MAX_BEATS,'beat position'),...C.controls(clip)};});unique(clips,'placement');
-  let audioSeconds=0;
+  let audioSeconds=0,audioSamples=0;
   const audio=list(value.audio??[],8,'audio clips').map(clip=>{
    if(!clip||typeof clip!=='object')throw new Error('Invalid audio clip.');
    const rate=integer(clip.rate,8000,192000,'audio sample rate'),samples=clip.samples;
-   if(!(Array.isArray(samples)||ArrayBuffer.isView(samples))||!Number.isInteger(samples.length)||samples.length<1||samples.length>rate*60)throw new Error('Each imported audio clip must be at most 60 seconds.');
+   if(!(Array.isArray(samples)||ArrayBuffer.isView(samples))||!Number.isInteger(samples.length)||samples.length<1||samples.length>rate*MAX_AUDIO_CLIP_SECONDS)throw new Error('Each imported audio clip must be at most 360 seconds.');
+   const right=clip.right;if(right!==undefined&&(!(Array.isArray(right)||ArrayBuffer.isView(right))||right.length!==samples.length))throw Error('Invalid stereo audio channel.');
+   audioSamples+=samples.length*(right?2:1);if(audioSamples>MAX_AUDIO_SAMPLES)throw Error('Audio exceeds the 32 million sample project limit.');
    audioSeconds+=samples.length/rate;if(audioSeconds>MAX_AUDIO_SECONDS+0.00001)throw new Error(`Imported audio can total at most ${MAX_AUDIO_SECONDS} seconds.`);
    const copy=new Float32Array(samples.length);for(let i=0;i<samples.length;i++)copy[i]=number(samples[i],-1,1,'audio sample');
-   return {id:id(clip.id,'audio ID'),name:text(clip.name,64,'audio clip name'),start:number(clip.start,0,MAX_BEATS,'audio position'),...C.controls(clip),rate,samples:copy,...(clip.speech!==undefined?{speech:Speech.validate(clip.speech)}:{})};
+   const rightCopy=right?new Float32Array(right.length):null;if(rightCopy)for(let i=0;i<right.length;i++)rightCopy[i]=number(right[i],-1,1,'audio sample');
+   return {id:id(clip.id,'audio ID'),name:text(clip.name,64,'audio clip name'),start:number(clip.start,0,MAX_BEATS,'audio position'),...C.controls(clip),rate,samples:copy,...(rightCopy?{right:rightCopy}:{}),...(clip.speech!==undefined?{speech:Speech.validate(clip.speech)}:{})};
   });unique(audio,'audio');
   const waves=list(value.waves??[],128,'waveform clips').map(v=>({...C.wave(v),id:id(v.id,'wave clip ID'),name:text(v.name,64,'wave clip name')}));unique(waves,'wave clip');
   return {name:text(value.name,64,'song name'),bpm:number(value.bpm,40,240,'song tempo'),bars,meter:m,loop:{start:loop.start,end:loop.end},tracks,beats,clips,audio,waves};
@@ -118,7 +121,7 @@
  function render(value,signals,{rate=44100,loopOnly=false,stem=null,gain=.7,loopTails=true,normalize=false}={}){
   checkedRate(rate);number(gain,0,1,'song render gain');flag(loopOnly,'loop selection');flag(loopTails,'loop tails');flag(normalize,'normalization');
   const song=validateSong(value,signals),barBeats=beatsPerBar(song.meter),from=loopOnly?song.loop.start*barBeats:0,to=loopOnly?song.loop.end*barBeats:song.bars*barBeats,secondsPerBeat=60/song.bpm,duration=(to-from)*secondsPerBeat;
-  if(duration>300)throw new Error('Render at most five minutes at a time. Shorten the song or select a smaller loop.');
+  if(duration>MAX_RENDER_SECONDS+1e-8||Math.round(duration*rate)>MAX_RENDER_FRAMES)throw new Error('Render at most eight minutes and 24 million frames at a time. Lower the sample rate or select a smaller loop.');
   if(stem&&(!['notes','drums','audio','wave'].includes(stem.type)||(stem.type==='notes'&&!song.tracks.some(t=>t.id===stem.id))||(stem.type==='audio'&&!song.audio.some(t=>t.id===stem.id))||(stem.type==='wave'&&!song.waves.some(t=>t.id===stem.id))))throw new Error('Choose an existing song track to export.');
   const frames=Math.max(1,Math.round(duration*rate)),samples=new Float32Array(frames),left=new Float32Array(frames),right=new Float32Array(frames),noteCache=new Map(),hitCache=new Map();let cachedNoteFrames=0,workFrames=0;
   function add(buffer,start,level,wrap=true,fx={},range=null){
@@ -154,11 +157,12 @@
   if(!stem||stem.type==='audio')for(const clip of song.audio){
    if(clip.mute||clip.volume===0||stem&&stem.id!==clip.id)continue;
    const at=(clip.start-from)*secondsPerBeat*rate,speed=2**(clip.pitch/12),length=clip.samples.length/clip.rate*rate/speed,start=Math.max(0,Math.ceil(at)),end=Math.min(frames,Math.ceil(at+length)),edge=Math.max(1,Math.round(rate*.003));
+   const [l,r]=C.balance(clip.pan);
    for(let i=start;i<end;i++){
     const source=(i-at)*clip.rate/rate*speed,index=Math.floor(source),fraction=source-index;
     const value=clip.samples[index]*(1-fraction)+(clip.samples[Math.min(index+1,clip.samples.length-1)]||0)*fraction;
     const fade=Math.min(1,(i-start)/edge,(end-1-i)/edge);
-    const e=C.envelope((i-at)/rate/secondsPerBeat,length/rate/secondsPerBeat,clip,rate,song.bpm),[l,r]=C.balance(clip.pan),v=value*clip.volume*gain*fade*e;left[i]+=v*l;right[i]+=v*r;
+    const e=C.envelope((i-at)/rate/secondsPerBeat,length/rate/secondsPerBeat,clip,rate,song.bpm),v=clip.volume*gain*fade*e;const rv=clip.right?clip.right[index]*(1-fraction)+(clip.right[Math.min(index+1,clip.right.length-1)]||0)*fraction:value;left[i]+=value*v*l;right[i]+=rv*v*r;
    }
   }
   if(!stem||stem.type==='wave')for(const c of song.waves){if(c.mute||c.volume===0||c.start>=to||c.start+c.duration<=from||stem&&stem.id!==c.id)continue;add(C.renderWave(c,{rate,bpm:song.bpm}),c.start,c.volume,false,c);}
@@ -225,6 +229,6 @@
   }
   return cues.map(({start,end,text},index)=>[index+1,time(start)+' --> '+time(end),text,'',''].join('\r\n')).join('');
  }
- const api={MAX_NOTES,MAX_BEATS,MAX_AUDIO_SECONDS,DRUM_NOTES,defaultSong,validateSong,beatsPerBar,midiFrequency,noteName,drumVoice,renderNote,render,toMidi,lyricTracks,formatLyricsSrt};
+ const api={MAX_NOTES,MAX_BARS,MAX_BEATS,MAX_AUDIO_SECONDS,MAX_AUDIO_CLIP_SECONDS,MAX_AUDIO_SAMPLES,MAX_RENDER_SECONDS,MAX_RENDER_FRAMES,DRUM_NOTES,defaultSong,validateSong,beatsPerBar,midiFrequency,noteName,drumVoice,renderNote,render,toMidi,lyricTracks,formatLyricsSrt};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SongDSP=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

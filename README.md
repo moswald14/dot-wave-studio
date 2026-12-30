@@ -26,7 +26,7 @@ Speech placed in Arrange retains its recipe. Choose **Edit in Voice Lab**, make 
 
 ## Timed lyrics and longer recordings
 
-Use **Export → Timed lyrics** to download SRT captions from sung notes in the song or Melody. Choose a vocal track when more than one has lyrics. A project can hold up to two minutes of recorded or imported audio across eight clips, with up to 60 seconds for each imported clip.
+Use **Export → Timed lyrics** to download SRT captions from sung notes in the song or Melody. Choose a vocal track when more than one has lyrics. A project can hold up to eight minutes of recorded or imported audio across eight clips (32 million total channel samples), with up to six minutes for each imported clip. Stereo WAV files stay stereo.
 
 ## Share creations
 

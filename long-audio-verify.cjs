@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),C=require('./core.js');
+const rate=32000,frames=rate*360,left=new Float32Array(frames).fill(.25),right=new Float32Array(frames).fill(-.125);
+const original=C.IO.encodeWav({left,right},rate);
+const decoded=C.IO.decodeWav(original,{preserveStereo:true,maxSeconds:C.Song.MAX_AUDIO_CLIP_SECONDS});
+assert.equal(decoded.duration,360);assert.equal(decoded.samples.length,frames);assert.equal(decoded.right.length,frames);
+const p=C.blank();C.syncTempo(p,120);p.song.audio=[{id:'long-stereo',name:'Test',start:0,rate,samples:decoded.samples,right:decoded.right}];C.extend(p,720);assert.equal(p.song.bars,180);
+const saved=C.serialize(p);assert.ok(saved.length>45*1024*1024);
+const reopened=C.open(JSON.parse(saved));const clip=reopened.song.audio[0];assert.equal(clip.samples.length,frames);assert.equal(clip.right.length,frames);assert.equal(clip.samples[frames-1],.25);assert.equal(clip.right[frames-1],-.125);
+const layout=C.Arrangement.layout(960,reopened.song.bars,4);assert.ok(layout.barWidth>0);assert.equal(reopened.song.loop.end,180);
+const render=C.render(reopened,'song',rate);assert.equal(render.duration,360);assert.equal(render.left.length,frames);assert.ok(render.left[frames-10000]>0);assert.ok(render.right[frames-10000]<0);
+assert.throws(()=>C.render(reopened,'song',96000),/24 million frames/);
+assert.throws(()=>C.legacy(reopened),/Long songs and stereo/);
+assert.throws(()=>C.IO.decodeWav(original),/60 seconds/);
+assert.throws(()=>C.IO.decodeWav(original,{preserveStereo:true,maxSeconds:360,maxSamples:100}),/sample budget/);
+const notes=C.blank();notes.song.bars=264;notes.song.loop.end=264;notes.song.tracks=[{id:'note-test',name:'Note test',instrument:'piano',notes:Array.from({length:13000},(_,i)=>({start:i/13,duration:.025,midi:60,velocity:.2}))}];assert.equal(C.open(JSON.parse(C.serialize(notes))).song.tracks[0].notes.length,13000);
+console.log('PASS 360-second stereo WAV import, full-length arrangement, save/reopen, render, limits, Classic protection and 13k editable notes');
