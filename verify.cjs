@@ -206,7 +206,7 @@ test('Embedded audio reopens up to 480 seconds with long-clip and count limits',
     [[0,rate*360,.25],[12,rate*120,.25]]);
   const tooLong={...reopened.song,audio:[...reopened.song.audio,clip('extra-take',1,20)]};
   assert.throws(()=>C.Song.validateSong(tooLong),/total.*480 seconds/);
-  assert.throws(()=>C.Song.validateSong({...p.song,audio:[clip('long-take',361,0)]}),/each.*360 seconds/i);
+  assert.throws(()=>C.Song.validateSong({...p.song,audio:[clip('long-take',481,0)]}),/each.*480 seconds/i);
   assert.throws(()=>C.Song.validateSong({...p.song,audio:Array.from({length:9},(_,i)=>clip('clip-'+i,1,0))}),/audio clips/);
 });
 

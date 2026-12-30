@@ -5,7 +5,7 @@
  const num=(v,a,b,name)=>{if(typeof v!=='number'||!Number.isFinite(v)||v<a||v>b)throw new Error('Invalid '+name+'.');return v;};
  function controls(v={}){return {volume:num(v.volume??1,0,1,'clip volume'),pan:num(v.pan??0,-1,1,'balance'),pitch:num(v.pitch??0,-24,24,'pitch'),fadeIn:num(v.fadeIn??0,0,320,'fade in'),fadeOut:num(v.fadeOut??0,0,320,'fade out'),mute:v.mute===undefined?false:typeof v.mute==='boolean'?v.mute:(()=>{throw new Error('Invalid mute.');})()};}
  function wave(v){
-  if(!v||!v.wave||!Number.isFinite(v.start)||v.start<0||v.start>1500)throw new Error('Invalid waveform clip.');
+  if(!v||!v.wave||!Number.isFinite(v.start)||v.start<0||v.start>2560)throw new Error('Invalid waveform clip.');
   const terms=a=>{if(!Array.isArray(a)||a.length!==128||a[0]!==0)throw new Error('Invalid clip waveform.');return a.map(x=>num(x,-2,2,'wave coefficient'));};
   const sourceBeats=num(v.sourceBeats??4,.0625,320,'source length'),trimStart=num(v.trimStart??0,0,sourceBeats,'trim start'),trimEnd=num(v.trimEnd??sourceBeats,0,sourceBeats,'trim end');
   if(trimEnd-trimStart<1/64)throw new Error('Keep at least 1/64 beat of the source.');

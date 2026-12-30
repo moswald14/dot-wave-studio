@@ -1,7 +1,7 @@
 (function(root){
   'use strict';
   function sections(value=[],bars){
-    if(!Number.isInteger(bars)||bars<1||bars>300||!Array.isArray(value)||value.length>16)throw new Error('Use up to sixteen song sections.');
+    if(!Number.isInteger(bars)||bars<1||bars>512||!Array.isArray(value)||value.length>16)throw new Error('Use up to sixteen song sections.');
     const result=value.map(v=>{if(!v||typeof v.id!=='string'||!/^[a-zA-Z0-9_-]{1,90}$/.test(v.id)||typeof v.name!=='string'||!v.name.trim()||v.name.trim().length>32||!Number.isInteger(v.from)||!Number.isInteger(v.to)||v.from<0||v.to<=v.from||v.to>bars)throw new Error('Give each section a name and a valid first and last measure.');return {id:v.id,name:v.name.trim(),from:v.from,to:v.to};}).sort((a,b)=>a.from-b.from);
     if(new Set(result.map(s=>s.id)).size!==result.length||result.some((s,i)=>i&&s.from<result[i-1].to))throw new Error('Keep section names in separate, non-overlapping measure ranges.');return result;
   }
@@ -12,7 +12,7 @@
     if(!groups.size)return [];if(!groups.has(0))groups.set(0,'Opening');const points=[...groups.keys()].sort((a,b)=>a-b);if(points.length>16)throw new Error('There are many clip boundaries. Add the main sections by hand.');return sections(points.map((from,i)=>({id:'section-'+from,name:groups.get(from)||'Part '+(i+1),from,to:points[i+1]??bars})),bars);
   }
   function layout(width,bars,beats=4,zoom=1,fit=true){
-    if(!Number.isFinite(width)||width<140||!Number.isInteger(bars)||bars<1||bars>300||!Number.isFinite(beats)||beats<=0)throw new Error('The timeline needs a valid size.');
+    if(!Number.isFinite(width)||width<140||!Number.isInteger(bars)||bars<1||bars>512||!Number.isFinite(beats)||beats<=0)throw new Error('The timeline needs a valid size.');
     const barWidth=fit?(width-132)/bars:78*zoom;return {barWidth,beatWidth:barWidth/beats,width:130+barWidth*bars,labelEvery:Math.max(1,Math.ceil(23/barWidth))};
   }
   function soloSong(song,ids=[]){

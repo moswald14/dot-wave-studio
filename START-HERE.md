@@ -59,7 +59,7 @@ Room ambience, recorded instruments and the new voice bank need the new Studio p
 
 For a lyric video, choose **Export → Timed lyrics** and download the SRT for your singing track.
 
-Microphone recording depends on browser support and permission. Use the local preview or HTTPS if your browser blocks recording from a file. Imported and recorded audio can total eight minutes across up to eight clips (32 million channel samples). Each imported clip can be up to six minutes, stereo stays stereo, and microphone recording stops after 30 seconds. Songs can render up to eight minutes and 24 million frames at a time. MIDI preserves notes and timing; custom sound and effect settings travel in the project, not MIDI.
+Microphone recording depends on browser support and permission. Use the local preview or HTTPS if your browser blocks recording from a file. Imported and recorded audio can total eight minutes across up to eight clips (32 million channel samples). Each imported clip can be up to eight minutes at 32 kHz stereo; higher sample rates can reach the sample budget sooner. Stereo stays stereo, and microphone recording stops after 30 seconds. Songs can render up to eight minutes plus ten seconds of measure padding, and 24 million frames at a time. MIDI preserves notes and timing; custom sound and effect settings travel in the project, not MIDI.
 
 This download runs locally. You can also open the [online Studio](https://moswald14.github.io/dot-wave-studio/).
 

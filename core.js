@@ -149,7 +149,7 @@
   }
   function extend(p, endBeat) {
     const barBeats = Song.beatsPerBar(p.song.meter), bars = Math.ceil(endBeat / barBeats);
-    assert(bars <= Song.MAX_BARS && endBeat <= Song.MAX_BEATS, 'That placement runs past the 300-measure song limit.');
+    assert(bars <= Song.MAX_BARS && endBeat <= Song.MAX_BEATS, 'That placement runs past the 512-measure song limit.');
     p.song.bars = Math.max(p.song.bars, bars); p.song.loop.end = p.song.bars;
   }
   function addPattern(p, pattern, at, targetId) {

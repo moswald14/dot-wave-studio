@@ -8,7 +8,7 @@
  const Speech=typeof module!=='undefined'&&module.exports?require('./speech-dsp.js'):root.SpeechDSP;
  if(!S||!D)throw new Error('SongDSP needs StudioDSP and DrumDSP.');
  const C=typeof module!=='undefined'&&module.exports?require('./clip-dsp.js'):root.ClipDSP;
- const MAX_NOTES=15000,MAX_BARS=300,MAX_BEATS=1500,MAX_AUDIO_SECONDS=480,MAX_AUDIO_CLIP_SECONDS=360,MAX_AUDIO_SAMPLES=32000000,MAX_RENDER_SECONDS=480,MAX_RENDER_FRAMES=24000000,DRUM_NOTES={kick:36,snare:38,hat:42,perc:75};
+ const MAX_NOTES=24000,MAX_BARS=512,MAX_BEATS=2560,MAX_AUDIO_SECONDS=480,MAX_AUDIO_CLIP_SECONDS=480,MAX_AUDIO_SAMPLES=32000000,MAX_RENDER_SECONDS=490,MAX_RENDER_FRAMES=24000000,DRUM_NOTES={kick:36,snare:38,hat:42,perc:75};
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  function number(v,a,b,label){if(typeof v!=='number'||!Number.isFinite(v)||v<a||v>b)throw new Error(`Invalid ${label}.`);return v;}
  function integer(v,a,b,label){number(v,a,b,label);if(!Number.isInteger(v))throw new Error(`Invalid ${label}.`);return v;}
@@ -34,7 +34,7 @@
   let count=0,phraseCount=0;const phraseIds=new Set();
   const tracks=list(value.tracks,8,'song tracks').map(track=>{
    if(!track||typeof track!=='object')throw new Error('Invalid song track.');
-   const notes=list(track.notes,MAX_NOTES,'piano notes').map(checkedNote);count+=notes.length;if(count>MAX_NOTES)throw new Error('A song can hold at most 15,000 notes.');
+   const notes=list(track.notes,MAX_NOTES,'piano notes').map(checkedNote);count+=notes.length;if(count>MAX_NOTES)throw new Error('A song can hold at most 24,000 notes.');
    const instrument=['piano','drums'].includes(track.instrument)?track.instrument:id(track.instrument,'waveform instrument');
    if(signals&&!['piano','drums'].includes(instrument)&&!signalAt(signals,instrument))throw new Error(`Missing waveform for ${track.name||'a song track'}.`);
    if(signals&&instrument==='drums')for(const key of ['stock-sine','stock-triangle','stock-square'])if(!signalAt(signals,key))throw new Error('The pocket drums need the built-in waveform library.');
@@ -42,7 +42,7 @@
     if(!c||typeof c!=='object')throw Error('Invalid melody pattern clip.');
     const clipId=id(c.id,'pattern clip ID'),duration=number(c.duration,1/64,64,'pattern length'),repeats=integer(c.repeats,1,64,'pattern repeats'),start=number(c.start,0,MAX_BEATS,'pattern start'),local=list(c.notes,2048,'pattern notes').map(checkedNote);
     if(!local.length||local.some(n=>n.start+n.duration>duration+1e-8)||start+duration*repeats>MAX_BEATS+1e-8)throw Error('Pattern notes or repeats exceed the allowed length.');
-    if(phraseIds.has(clipId)||++phraseCount>128)throw Error('Keep unique pattern clips within the 128-clip limit.');phraseIds.add(clipId);count+=local.length*repeats;if(count>MAX_NOTES)throw Error('A song can hold at most 15,000 notes, including pattern repeats.');
+    if(phraseIds.has(clipId)||++phraseCount>128)throw Error('Keep unique pattern clips within the 128-clip limit.');phraseIds.add(clipId);count+=local.length*repeats;if(count>MAX_NOTES)throw Error('A song can hold at most 24,000 notes, including pattern repeats.');
     return {id:clipId,name:text(c.name,48,'pattern name'),sourceId:id(c.sourceId||clipId,'pattern source ID'),start,duration,repeats,notes:local,...C.controls(c)};
    });
    return {id:id(track.id,'track ID'),name:text(track.name,48,'track name'),instrument,...C.controls(track),room:number(track.room??0,0,.6,'track room'),notes,...(phrases.length?{phrases}:{})};
@@ -60,7 +60,7 @@
   const audio=list(value.audio??[],8,'audio clips').map(clip=>{
    if(!clip||typeof clip!=='object')throw new Error('Invalid audio clip.');
    const rate=integer(clip.rate,8000,192000,'audio sample rate'),samples=clip.samples;
-   if(!(Array.isArray(samples)||ArrayBuffer.isView(samples))||!Number.isInteger(samples.length)||samples.length<1||samples.length>rate*MAX_AUDIO_CLIP_SECONDS)throw new Error('Each imported audio clip must be at most 360 seconds.');
+   if(!(Array.isArray(samples)||ArrayBuffer.isView(samples))||!Number.isInteger(samples.length)||samples.length<1||samples.length>rate*MAX_AUDIO_CLIP_SECONDS)throw new Error('Each imported audio clip must be at most 480 seconds.');
    const right=clip.right;if(right!==undefined&&(!(Array.isArray(right)||ArrayBuffer.isView(right))||right.length!==samples.length))throw Error('Invalid stereo audio channel.');
    audioSamples+=samples.length*(right?2:1);if(audioSamples>MAX_AUDIO_SAMPLES)throw Error('Audio exceeds the 32 million sample project limit.');
    audioSeconds+=samples.length/rate;if(audioSeconds>MAX_AUDIO_SECONDS+0.00001)throw new Error(`Imported audio can total at most ${MAX_AUDIO_SECONDS} seconds.`);
@@ -121,7 +121,7 @@
  function render(value,signals,{rate=44100,loopOnly=false,stem=null,gain=.7,loopTails=true,normalize=false}={}){
   checkedRate(rate);number(gain,0,1,'song render gain');flag(loopOnly,'loop selection');flag(loopTails,'loop tails');flag(normalize,'normalization');
   const song=validateSong(value,signals),barBeats=beatsPerBar(song.meter),from=loopOnly?song.loop.start*barBeats:0,to=loopOnly?song.loop.end*barBeats:song.bars*barBeats,secondsPerBeat=60/song.bpm,duration=(to-from)*secondsPerBeat;
-  if(duration>MAX_RENDER_SECONDS+1e-8||Math.round(duration*rate)>MAX_RENDER_FRAMES)throw new Error('Render at most eight minutes and 24 million frames at a time. Lower the sample rate or select a smaller loop.');
+  if(duration>MAX_RENDER_SECONDS+1e-8||Math.round(duration*rate)>MAX_RENDER_FRAMES)throw new Error('Render at most eight minutes and ten seconds (including measure padding) and 24 million frames at a time. Lower the sample rate or select a smaller loop.');
   if(stem&&(!['notes','drums','audio','wave'].includes(stem.type)||(stem.type==='notes'&&!song.tracks.some(t=>t.id===stem.id))||(stem.type==='audio'&&!song.audio.some(t=>t.id===stem.id))||(stem.type==='wave'&&!song.waves.some(t=>t.id===stem.id))))throw new Error('Choose an existing song track to export.');
   const frames=Math.max(1,Math.round(duration*rate)),samples=new Float32Array(frames),left=new Float32Array(frames),right=new Float32Array(frames),noteCache=new Map(),hitCache=new Map();let cachedNoteFrames=0,workFrames=0;
   function add(buffer,start,level,wrap=true,fx={},range=null){

@@ -6,7 +6,7 @@ A small, playful music studio: **Capture → Patch → Beat → Melody / Vocals 
 
 **[Open Dot Wave Studio 2 online](https://moswald14.github.io/dot-wave-studio/)** — the complete studio on GitHub Pages. Projects and voice takes stay in your browser or downloaded project files. Use **Open** to bring a saved project from the local edition; browser drafts are separate for each website.
 
-Download [Dot Wave Studio 2.11.0](releases/Dot-Wave-Studio-2.11.0.html), then open that HTML file in a browser. The guided studio, recorded instrument bank and built-in singing voices work offline.
+Download [Dot Wave Studio 2.13.0](releases/Dot-Wave-Studio-2.13.0.html), then open that HTML file in a browser. The guided studio, recorded instrument bank and built-in singing voices work offline.
 
 For development, install Node.js 24 or newer. No dependency installation is needed:
 
@@ -26,7 +26,7 @@ Speech placed in Arrange retains its recipe. Choose **Edit in Voice Lab**, make 
 
 ## Timed lyrics and longer recordings
 
-Use **Export → Timed lyrics** to download SRT captions from sung notes in the song or Melody. Choose a vocal track when more than one has lyrics. A project can hold up to eight minutes of recorded or imported audio across eight clips (32 million total channel samples), with up to six minutes for each imported clip. Stereo WAV files stay stereo.
+Use **Export → Timed lyrics** to download SRT captions from sung notes in the song or Melody. Choose a vocal track when more than one has lyrics. A project can hold up to eight minutes of recorded or imported audio across eight clips (32 million total channel samples), with up to eight minutes for each imported clip at 32 kHz stereo. Stereo WAV files stay stereo; higher sample rates can reach the sample budget sooner.
 
 ## Share creations
 
